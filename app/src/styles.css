@@ -1119,7 +1119,6 @@ a.tag:hover {
 }
 
 .about-lead {
-  max-width: 34em;
   font-size: 19px;
   line-height: 1.4;
 }
@@ -1141,9 +1140,20 @@ a.tag:hover {
 
 .about-copy {
   padding-top: 14px;
-  max-width: 36em;
   font-size: 17.5px;
   line-height: 1.45;
+}
+
+/* The text of the about pages fills the column and lines up on both sides.
+   Hyphens keep the spaces between words small, also on narrow screens. */
+.about-lead,
+.about-copy,
+.about-warning,
+.plan p,
+.step p {
+  text-align: justify;
+  -webkit-hyphens: auto;
+  hyphens: auto;
 }
 
 .about-copy + .about-copy {
@@ -1168,7 +1178,6 @@ a.tag:hover {
 /* The one warning: the same size as the copy, with a black bar on the left. */
 .about-warning {
   margin-top: 16px;
-  max-width: 36em;
   padding: 2px 0 2px 14px;
   border-left: 3px solid var(--ink);
   font-size: 17.5px;
@@ -1197,7 +1206,6 @@ a.tag:hover {
 }
 
 .plan p {
-  max-width: 36em;
   font-size: 17.5px;
   line-height: 1.45;
 }
