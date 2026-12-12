@@ -128,7 +128,7 @@ export function Compose({
               aria-expanded={preview}
               onClick={() => setPreview(!preview)}
             >
-              {preview ? "Hide image" : "Image"}
+              {preview ? "Hide image preview" : "Image preview"}
             </button>
           )}
           <button

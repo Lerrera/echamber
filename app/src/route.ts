@@ -1,11 +1,11 @@
 // A small router on the URL hash. The app is a static site, so it cannot use server paths.
 // Links:  #/  #/bag  #/about  #/about/<page>  #/post/<address>  #/profile/<address>
 // The router keeps the scroll position of each page. Thus, "Back" returns to the same place.
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState, type RefObject } from "react";
 import { isAddress, type Address } from "@solana/kit";
 
 /** The pages of the about section, in reading order. "overview" has the link #/about. */
-export const ABOUT_PAGES = ["overview", "how-it-works", "try-it", "future"] as const;
+export const ABOUT_PAGES = ["overview", "how-it-works", "try-it", "in-the-works"] as const;
 
 export type AboutPage = (typeof ABOUT_PAGES)[number];
 
@@ -25,8 +25,9 @@ export function parseHash(hash: string): Route {
   if (!page) return { kind: "feed" };
   if (page === "bag" && !value) return { kind: "bag" };
   // An unknown about page (for example an old link) opens the first page, not the feed.
+  // The page "future" has the name "in-the-works" now. Old links to it still work.
   if (page === "about") {
-    const about = value ?? "overview";
+    const about = value === "future" ? "in-the-works" : (value ?? "overview");
     return { kind: "about", page: rest.length === 0 && isAboutPage(about) ? about : "overview" };
   }
   if (value && rest.length === 0 && isAddress(value)) {
@@ -97,6 +98,23 @@ export function goBack(): void {
 }
 
 const currentKey = () => hrefFor(parseHash(window.location.hash));
+
+/**
+ * Keeps the scroll position of an element that scrolls by itself (not the window), for example
+ * the post list of the feed. `key` names the page. The element gets the last position back.
+ */
+export function useScrollMemory(element: RefObject<HTMLElement | null>, key: string): void {
+  useLayoutEffect(() => {
+    const node = element.current;
+    if (!node) return;
+    // A separate key, so that the window position of the same page does not replace it.
+    const stored = `element:${key}`;
+    node.scrollTop = scrollPositions.get(stored) ?? 0;
+    const onScroll = () => scrollPositions.set(stored, node.scrollTop);
+    node.addEventListener("scroll", onScroll, { passive: true });
+    return () => node.removeEventListener("scroll", onScroll);
+  }, [element, key]);
+}
 
 /** Returns the current route. It changes when the hash changes. */
 export function useRoute(): Route {

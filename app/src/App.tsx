@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { address, type Address } from "@solana/kit";
 import { useConnectedWallet } from "@solana/kit-plugin-wallet/react";
 import { useClient } from "@solana/react";
@@ -14,7 +14,7 @@ import { Toast } from "./components/Toast";
 import { TopBar } from "./components/TopBar";
 import { useForeverinkData, useNow, useThread, useTransaction } from "./hooks";
 import { acceptProfileAuthority, shortAddress, type Post, type ProfileEntry } from "./lib";
-import { goBack, useRoute } from "./route";
+import { goBack, hrefFor, useRoute, useScrollMemory } from "./route";
 
 /** A new post keeps its highlight for this time. */
 const FRESH_MS = 2400;
@@ -37,6 +37,10 @@ export function App() {
   const route = useRoute();
   const now = useNow();
   const [fresh, setFresh] = useState<Address | null>(null);
+  // On the feed, only the post list scrolls. The post box and the tabs stay in view.
+  const feedLayout = route.kind === "feed" || route.kind === "bag" || route.kind === "missing";
+  const list = useRef<HTMLDivElement>(null);
+  useScrollMemory(list, hrefFor(route));
 
   useEffect(() => {
     if (!fresh) return;
@@ -101,71 +105,78 @@ export function App() {
             : "Pick a name above to post.";
       content = (
         <>
-          {pending.map((profile) => (
-            <PendingMove key={profile.address} profile={profile} tx={tx} />
-          ))}
-          {wallet && data && !mine && pending.length === 0 && (
-            <section className="setup">
-              <h2 className="setup-title">Pick a name. Then post.</h2>
-              <p className="hint">
-                Your profile keeps your name, your posts, and the royalties when someone resells
-                them.
-              </p>
-              <ProfileForm tx={tx} />
-            </section>
-          )}
-          {/* Always one box in the same place, so that a draft stays while the user connects. */}
-          <Compose
-            profile={mine}
-            blockedHint={composeHint}
-            maxBytes={maxBytes}
-            withImage={withImage}
-            replyTo={null}
-            tx={tx}
-            onPosted={setFresh}
-          />
+          <div className="feed-head">
+            <div className="column">
+              {pending.map((profile) => (
+                <PendingMove key={profile.address} profile={profile} tx={tx} />
+              ))}
+              {wallet && data && !mine && pending.length === 0 && (
+                <section className="setup">
+                  <h2 className="setup-title">Pick a name. Then post.</h2>
+                  <p className="hint">
+                    Your profile keeps your name, your posts, and the royalties when someone resells
+                    them.
+                  </p>
+                  <ProfileForm tx={tx} />
+                </section>
+              )}
+              {/* Always one box in the same place, so that a draft stays while the user connects. */}
+              <Compose
+                profile={mine}
+                blockedHint={composeHint}
+                maxBytes={maxBytes}
+                withImage={withImage}
+                replyTo={null}
+                tx={tx}
+                onPosted={(post) => {
+                  setFresh(post);
+                  // The new post is at the top of the list. Show it.
+                  list.current?.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+              />
 
-          <nav className="tabs" aria-label="Lists">
-            <a href="#/" aria-current={bag ? undefined : "page"}>
-              Everyone
-            </a>
-            {wallet && (
-              <a href="#/bag" aria-current={bag ? "page" : undefined}>
-                Your bag
-              </a>
-            )}
-            <button type="button" className="text-button" disabled={loading} onClick={reload}>
-              {loading ? "Loading…" : "Refresh"}
-            </button>
-          </nav>
+              <nav className="tabs" aria-label="Lists">
+                <a href="#/" aria-current={bag ? undefined : "page"}>
+                  Everyone
+                </a>
+                {wallet && (
+                  <a href="#/bag" aria-current={bag ? "page" : undefined}>
+                    Your bag
+                  </a>
+                )}
+                <button type="button" className="text-button" disabled={loading} onClick={reload}>
+                  {loading ? "Loading…" : "Refresh"}
+                </button>
+              </nav>
+            </div>
+          </div>
 
-          {error && <FeedError error={error} onRetry={reload} />}
-          {!data && !error && <Skeleton />}
-          {data && bag && !wallet && (
-            <p className="notice">Connect a wallet to see the posts that it holds.</p>
-          )}
-          {data && posts.length === 0 && (!bag || wallet) && (
-            <p className="notice">
-              {bag
-                ? "Your bag is empty. Posts that this wallet holds show up here."
-                : "Nothing on-chain yet. Write the first post."}
-            </p>
-          )}
-          {posts.length > 0 && <div className="list">{posts.map((post) => renderPost(post))}</div>}
+          <div className="feed-list" ref={list}>
+            <div className="column">
+              {error && <FeedError error={error} onRetry={reload} />}
+              {!data && !error && <Skeleton />}
+              {data && bag && !wallet && (
+                <p className="notice">Connect a wallet to see the posts that it holds.</p>
+              )}
+              {data && posts.length === 0 && (!bag || wallet) && (
+                <p className="notice">
+                  {bag
+                    ? "Your bag is empty. Posts that this wallet holds show up here."
+                    : "Nothing on-chain yet. Write the first post."}
+                </p>
+              )}
+              {posts.length > 0 && (
+                <div className="list">{posts.map((post) => renderPost(post))}</div>
+              )}
+            </div>
+          </div>
         </>
       );
       break;
     }
 
     case "about":
-      content = (
-        <About
-          page={route.page}
-          config={data?.config ?? null}
-          connected={wallet !== null}
-          hasProfile={!!mine}
-        />
-      );
+      content = <About page={route.page} config={data?.config ?? null} />;
       break;
 
     case "post":
@@ -225,11 +236,11 @@ export function App() {
   }
 
   return (
-    <>
+    <div className={feedLayout ? "shell fixed" : "shell"}>
       <TopBar client={client} profile={mine} onAbout={route.kind === "about"} />
-      <main className="page">{content}</main>
+      <main className={feedLayout ? "feed" : "page"}>{content}</main>
       <Toast status={tx.status} onDismiss={tx.dismiss} />
-    </>
+    </div>
   );
 }
 

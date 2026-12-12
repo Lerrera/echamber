@@ -93,9 +93,12 @@ The Rust unit tests check the account layouts, the Core instruction data, the PD
 npm run build
 solana program deploy target/deploy/foreverink.so --program-id target/deploy/foreverink-keypair.json -u devnet
 ANCHOR_PROVIDER_URL=https://api.devnet.solana.com ANCHOR_WALLET=~/.config/solana/id.json npm run init
+npm run idl:publish -- devnet
 ```
 
 `npm run init` creates the config and the collection. The wallet must be the upgrade authority of the program.
+
+`npm run idl:publish` writes the IDL on-chain. See [IDL](#idl).
 
 `npm run admin` changes a deployed program. The wallet must be the admin. Set `ANCHOR_PROVIDER_URL` and `ANCHOR_WALLET` as for `npm run init`:
 
@@ -119,7 +122,17 @@ The rent is a deposit. `solana program close` returns it. After a close, nobody 
 
 ### IDL
 
-The program does not store its IDL on-chain. The repository publishes it in `idl/foreverink.json`. `idl/foreverink.ts` contains the TypeScript type of the IDL for the tests and the scripts.
+The IDL is in `idl/foreverink.json`. `idl/foreverink.ts` contains the TypeScript type of the IDL for the tests and the scripts.
+
+The IDL is also on-chain, in the canonical `idl` account of the [Program Metadata program](https://gh.ali360.cloudns.ch/solana-program/program-metadata). Anchor 1.x keeps IDLs in the same place. Solana Explorer shows the IDL on the "Program IDL" tab of the program, and Codama can read it from there. The program code does not change. The IDL account is a separate account with its own rent (approximately 0.01 SOL for the compressed IDL).
+
+To write the IDL on-chain, or to update it after a change, run this command. The upgrade authority of the program must sign:
+
+```bash
+npm run idl:publish -- devnet            # Or mainnet or localnet. A second argument sets the keypair.
+```
+
+The script needs the cluster name, because the tool otherwise uses the RPC of the Solana CLI config. After the write, the script reads the IDL back and compares it with the file. `npx program-metadata close idl <program> --rpc <url>` deletes the account and returns the rent.
 
 No tool generates the IDL from the Rust code. When you change an instruction, an account, an event, or an error, change these files together:
 
@@ -127,6 +140,7 @@ No tool generates the IDL from the Rust code. When you change an instruction, an
 2. `idl/foreverink.json`. A new discriminator is the first 8 bytes of `sha256("global:<instruction_name>")`, `sha256("account:<AccountName>")`, or `sha256("event:<EventName>")`.
 3. `idl/foreverink.ts`: run `python3 scripts/idl-ts.py`. It writes the camelCase type of the IDL, the same as `anchor idl type`.
 4. The app client: run `npm run codegen` in `app/`.
+5. The on-chain IDL: after the upgrade, run `npm run idl:publish -- <cluster>` for each cluster.
 
 The end-to-end tests use the IDL to call the program. Thus, they find most differences between the IDL and the program.
 
