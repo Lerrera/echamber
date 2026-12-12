@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { address, type Address } from "@solana/kit";
-import { useConnectedWallet, WalletReadyGate } from "@solana/kit-plugin-wallet/react";
+import { useConnectedWallet } from "@solana/kit-plugin-wallet/react";
 import { useClient } from "@solana/react";
 import { rpcUrl, type AppClient } from "./client";
 import { Compose } from "./components/Compose";
-import { BackIcon, RefreshIcon } from "./components/icons";
+import { BackIcon } from "./components/icons";
 import { PostRow, type PostVariant } from "./components/PostRow";
 import { ProfileForm } from "./components/ProfileForm";
 import { ProfilePage } from "./components/ProfilePage";
 import { Skeleton } from "./components/Skeleton";
 import { Toast } from "./components/Toast";
-import { TopBar, WalletButton } from "./components/TopBar";
+import { TopBar } from "./components/TopBar";
 import { useEchamberData, useNow, useThread, useTransaction } from "./hooks";
 import { acceptProfileAuthority, shortAddress, type Post, type ProfileEntry } from "./lib";
 import { goBack, useRoute } from "./route";
@@ -92,12 +92,12 @@ export function App() {
       const posts = bag ? feed.filter((post) => post.owner === wallet) : feed;
       content = (
         <>
-          {!wallet && <Intro client={client} />}
+          {!wallet && <Intro />}
           {pending.map((profile) => (
             <PendingMove key={profile.address} profile={profile} tx={tx} />
           ))}
           {wallet && data && !mine && pending.length === 0 && (
-            <section className="slab setup">
+            <section className="setup">
               <h2 className="setup-title">Pick a name. Then post.</h2>
               <p className="hint">
                 Your profile keeps your name, your posts, and the royalties when someone resells
@@ -107,15 +107,13 @@ export function App() {
             </section>
           )}
           {mine && (
-            <div className="slab">
-              <Compose
-                profile={mine}
-                maxBytes={maxBytes}
-                replyTo={null}
-                tx={tx}
-                onPosted={setFresh}
-              />
-            </div>
+            <Compose
+              profile={mine}
+              maxBytes={maxBytes}
+              replyTo={null}
+              tx={tx}
+              onPosted={setFresh}
+            />
           )}
 
           <nav className="tabs" aria-label="Lists">
@@ -127,32 +125,24 @@ export function App() {
                 Your bag
               </a>
             )}
-            <button
-              type="button"
-              className={loading ? "icon-button spinning" : "icon-button"}
-              aria-label="Refresh"
-              disabled={loading}
-              onClick={reload}
-            >
-              <RefreshIcon />
+            <button type="button" className="text-button" disabled={loading} onClick={reload}>
+              {loading ? "Loading…" : "Refresh"}
             </button>
           </nav>
 
           {error && <FeedError error={error} onRetry={reload} />}
           {!data && !error && <Skeleton />}
           {data && bag && !wallet && (
-            <p className="slab notice">Connect a wallet to see the posts that it holds.</p>
+            <p className="notice">Connect a wallet to see the posts that it holds.</p>
           )}
           {data && posts.length === 0 && (!bag || wallet) && (
-            <p className="slab notice">
+            <p className="notice">
               {bag
                 ? "Your bag is empty. Posts that this wallet holds show up here."
                 : "Nothing on-chain yet. Write the first post."}
             </p>
           )}
-          {posts.length > 0 && (
-            <div className="slab list">{posts.map((post) => renderPost(post))}</div>
-          )}
+          {posts.length > 0 && <div className="list">{posts.map((post) => renderPost(post))}</div>}
         </>
       );
       break;
@@ -169,17 +159,15 @@ export function App() {
           renderPost={renderPost}
           reply={
             mine ? (
-              <div className="slab">
-                <Compose
-                  profile={mine}
-                  maxBytes={maxBytes}
-                  replyTo={route.address}
-                  tx={tx}
-                  onPosted={setFresh}
-                />
-              </div>
+              <Compose
+                profile={mine}
+                maxBytes={maxBytes}
+                replyTo={route.address}
+                tx={tx}
+                onPosted={setFresh}
+              />
             ) : (
-              <p className="slab notice">
+              <p className="notice">
                 {wallet
                   ? "Create a profile on the home page to reply."
                   : "Connect a wallet to reply."}
@@ -197,7 +185,7 @@ export function App() {
           <BackButton />
           {!data && !error && <Skeleton />}
           {error && <FeedError error={error} onRetry={reload} />}
-          {data && !profile && <p className="slab notice">No profile lives at this address.</p>}
+          {data && !profile && <p className="notice">No profile lives at this address.</p>}
           {profile && (
             <ProfilePage
               key={profile.address}
@@ -225,17 +213,12 @@ export function App() {
 }
 
 /** The first thing a visitor without a wallet sees. */
-function Intro({ client }: { client: AppClient }) {
+function Intro() {
   return (
-    <section className="intro">
-      <h1 className="intro-title">Every post is an NFT.</h1>
-      <p className="intro-text">
-        The text lives on Solana, not on a server. Hold it, sell it, or burn it. Nobody can edit it.
-      </p>
-      <WalletReadyGate client={client} fallback={null}>
-        <WalletButton client={client} profile={null} />
-      </WalletReadyGate>
-    </section>
+    <p className="intro">
+      Every post here is an NFT on Solana. The text lives on-chain, not on a server. Nobody can edit
+      it. Hold it, sell it, or burn it. Connect a wallet to post.
+    </p>
   );
 }
 
@@ -247,7 +230,7 @@ function PendingMove({
   tx: ReturnType<typeof useTransaction>;
 }) {
   return (
-    <section className="slab banner">
+    <section className="banner">
       <p>
         <strong>{profile.data.displayName || shortAddress(profile.address)}</strong> wants to move
         to this wallet. Accept to take control of the profile, its posts, and its earnings.
@@ -270,14 +253,14 @@ function PendingMove({
 
 function FeedError({ error, onRetry }: { error: string; onRetry: () => void }) {
   return (
-    <div className="slab notice error">
+    <div className="notice error">
       <p>
         Could not read from the RPC at <strong>{rpcUrl}</strong>. Try again, or change the RPC in
         the settings.
       </p>
       <p className="hint">{error}</p>
       <div className="row">
-        <button type="button" className="button ghost" onClick={onRetry}>
+        <button type="button" className="button" onClick={onRetry}>
           Try again
         </button>
       </div>
@@ -288,7 +271,7 @@ function FeedError({ error, onRetry }: { error: string; onRetry: () => void }) {
 function BackButton() {
   return (
     <div className="backbar">
-      <button type="button" className="button ghost back" onClick={goBack}>
+      <button type="button" className="text-button back" onClick={goBack}>
         <BackIcon /> Back
       </button>
     </div>
@@ -321,14 +304,14 @@ function Thread({ focus, known, feed, loaded, renderPost, reply }: ThreadProps) 
       <BackButton />
       {(!loaded || thread.loading) && !thread.focused && <Skeleton />}
       {thread.notFound && (
-        <p className="slab notice">This post does not exist. Maybe its holder burned it.</p>
+        <p className="notice">This post does not exist. Maybe its holder burned it.</p>
       )}
       {thread.failed && !thread.focused && (
-        <p className="slab notice error">Could not load this post from the RPC.</p>
+        <p className="notice error">Could not load this post from the RPC.</p>
       )}
       {thread.focused && (
         <>
-          <div className="slab list thread">
+          <div className="list thread">
             {thread.parents.map((post) => renderPost(post, "parent", false))}
             {renderPost(thread.focused, "focus", thread.parents.length === 0)}
           </div>
@@ -338,14 +321,10 @@ function Thread({ focus, known, feed, loaded, renderPost, reply }: ThreadProps) 
               <h2 className="section-title">
                 {replies.length} {replies.length === 1 ? "reply" : "replies"}
               </h2>
-              <div className="slab list">
-                {replies.map((post) => renderPost(post, "feed", false))}
-              </div>
+              <div className="list">{replies.map((post) => renderPost(post, "feed", false))}</div>
             </>
           )}
-          <p className="hint center">
-            The app finds replies among the newest posts of each author.
-          </p>
+          <p className="hint">The app finds replies among the newest posts of each author.</p>
         </>
       )}
     </>

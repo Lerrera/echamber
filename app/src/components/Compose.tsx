@@ -3,7 +3,6 @@ import type { Address } from "@solana/kit";
 import type { TransactionRunner } from "../hooks";
 import { createPost, utf8Length, type ProfileEntry } from "../lib";
 import { estimatePostCost, formatCost, volumeOf } from "../ui";
-import { Avatar } from "./Avatar";
 
 type ComposeProps = {
   profile: ProfileEntry;
@@ -56,7 +55,6 @@ export function Compose({ profile, maxBytes, replyTo, tx, onPosted, autoFocus }:
         void submit();
       }}
     >
-      <Avatar seed={profile.address} />
       <div className="compose-main">
         <textarea
           ref={area}

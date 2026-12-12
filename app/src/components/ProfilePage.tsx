@@ -11,7 +11,6 @@ import {
   type Post,
   type ProfileEntry,
 } from "../lib";
-import { Avatar } from "./Avatar";
 import { ProfileForm } from "./ProfileForm";
 import { Skeleton } from "./Skeleton";
 
@@ -39,9 +38,8 @@ export function ProfilePage({
 
   return (
     <>
-      <section className="slab profile">
+      <section className="profile">
         <div className="profile-head">
-          <Avatar seed={profile.address} size={72} />
           <div className="profile-id">
             <h1 className="profile-name">
               {profile.data.displayName || shortAddress(profile.address)}
@@ -75,7 +73,7 @@ export function ProfilePage({
             </p>
             {isMine && (
               <div className="row">
-                <button type="button" className="button ghost" onClick={() => setEditing(true)}>
+                <button type="button" className="button" onClick={() => setEditing(true)}>
                   Edit profile
                 </button>
               </div>
@@ -85,14 +83,14 @@ export function ProfilePage({
         {isMine && <Owner profile={profile} rpc={rpc} tx={tx} refreshKey={refreshKey} />}
       </section>
 
-      {error && <p className="slab notice">{error}</p>}
+      {error && <p className="notice">{error}</p>}
       {!posts && !error && <Skeleton />}
       {posts && posts.length === 0 && (
-        <p className="slab notice">
+        <p className="notice">
           {isMine ? "No posts yet. Say something permanent." : "No posts yet."}
         </p>
       )}
-      {posts && posts.length > 0 && <div className="slab list">{posts.map(renderPost)}</div>}
+      {posts && posts.length > 0 && <div className="list">{posts.map(renderPost)}</div>}
     </>
   );
 }
@@ -136,7 +134,7 @@ function Owner({ profile, rpc, tx, refreshKey }: Omit<ProfilePageProps, "isMine"
             <div className="row">
               <button
                 type="button"
-                className="button ghost"
+                className="button"
                 disabled={tx.pending}
                 onClick={() =>
                   void tx.run({ pending: "Cancelling…", done: "Move cancelled." }, (client) =>
@@ -181,7 +179,7 @@ function Owner({ profile, rpc, tx, refreshKey }: Omit<ProfilePageProps, "isMine"
               </p>
             )}
             <div className="row">
-              <button type="submit" className="button ghost" disabled={!moveValid || tx.pending}>
+              <button type="submit" className="button" disabled={!moveValid || tx.pending}>
                 Propose the move
               </button>
             </div>

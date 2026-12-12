@@ -76,7 +76,7 @@ export function ProfileForm({ tx, profile, onDone, onCancel }: ProfileFormProps)
       </label>
       <div className="row end">
         {onCancel && (
-          <button type="button" className="button ghost" onClick={onCancel}>
+          <button type="button" className="button" onClick={onCancel}>
             Cancel
           </button>
         )}

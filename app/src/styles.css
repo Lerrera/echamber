@@ -1,21 +1,17 @@
-/* echamber: grey and black, square corners, one blue for actions.
-   The one loud element is the post text. Its size and width follow its length. */
+/* echamber: black text on white, thin lines, no boxes around posts.
+   The one loud element is the post text. Its size and width follow its length.
+   Blue marks links, focus, and the things that belong to the user. */
 
 :root {
-  --page: #e9eaec;
-  --panel: #fff;
+  --page: #fff;
   --ink: #000;
-  --line: #d6d8dc;
-  --hover: #f4f5f6;
-  --muted: #5c5f66;
+  --muted: #696c73;
+  --line: #e1e2e5;
+  --soft: #f4f4f5;
   --accent: #2d3bff;
-  --accent-ink: #1f2ad6;
-  --accent-tint: #eceeff;
+  --accent-tint: #eef0ff;
   --danger: #d40030;
   --signal: #f2a900;
-
-  --frame: 2px solid var(--ink);
-  --divider: 1px solid var(--line);
 
   --font: "Archivo Variable", "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
 
@@ -71,18 +67,18 @@ p {
   position: sticky;
   top: 0;
   z-index: 10;
-  background: var(--panel);
-  border-bottom: var(--frame);
+  background: var(--page);
+  border-bottom: 1px solid var(--ink);
 }
 
 .topbar-inner {
-  max-width: 680px;
+  max-width: 640px;
   margin: 0 auto;
-  padding: 10px 16px;
+  padding: 0 20px;
   display: flex;
   align-items: center;
   gap: 14px;
-  min-height: 60px;
+  min-height: 56px;
 }
 
 /* The wordmark echoes: the end of the name repeats and fades out. */
@@ -90,8 +86,8 @@ p {
   display: inline-flex;
   align-items: baseline;
   gap: 0.14em;
-  font-size: 24px;
-  font-weight: 880;
+  font-size: 21px;
+  font-weight: 860;
   font-stretch: 125%;
   letter-spacing: -0.03em;
   line-height: 1;
@@ -100,12 +96,12 @@ p {
 }
 
 .echo {
-  opacity: 0.32;
+  opacity: 0.3;
   animation: echo 520ms 180ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 
 .echo.second {
-  opacity: 0.13;
+  opacity: 0.12;
   animation-delay: 360ms;
 }
 
@@ -120,7 +116,7 @@ p {
 .network {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   font-size: 13px;
   font-weight: 600;
   font-stretch: 90%;
@@ -129,8 +125,8 @@ p {
 
 .network::before {
   content: "";
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
   background: var(--signal);
 }
 
@@ -142,7 +138,7 @@ p {
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 18px;
 }
 
 /* ---------------------------------------------------------------- Controls */
@@ -152,12 +148,12 @@ p {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 38px;
-  padding: 6px 14px;
-  border: var(--frame);
-  background: var(--panel);
-  font-weight: 650;
-  font-size: 15px;
+  min-height: 34px;
+  padding: 5px 12px;
+  border: 1px solid var(--ink);
+  background: var(--page);
+  font-weight: 600;
+  font-size: 14px;
   line-height: 1.1;
   text-decoration: none;
   white-space: nowrap;
@@ -165,42 +161,29 @@ p {
 }
 
 .button:hover:not(:disabled) {
-  background: var(--hover);
-}
-
-.button:active:not(:disabled) {
-  transform: translateY(1px);
+  background: var(--ink);
+  color: var(--page);
 }
 
 .button:disabled {
   cursor: not-allowed;
-  opacity: 0.4;
+  opacity: 0.35;
 }
 
-/* The main action of a view. It is the only filled color on most screens. */
 .button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--panel);
+  background: var(--ink);
+  color: var(--page);
 }
 
 .button.primary:hover:not(:disabled) {
-  background: var(--ink);
-  border-color: var(--ink);
-}
-
-.button.ghost {
-  background: transparent;
-}
-
-.button.ghost:hover:not(:disabled) {
-  background: var(--panel);
+  background: var(--accent);
+  border-color: var(--accent);
 }
 
 .button.danger {
   background: var(--danger);
   border-color: var(--danger);
-  color: var(--panel);
+  color: var(--page);
 }
 
 .button.danger:hover:not(:disabled) {
@@ -209,15 +192,11 @@ p {
 }
 
 .button .price {
-  font-weight: 500;
+  font-weight: 450;
   font-size: 13px;
   padding-left: 8px;
   border-left: 1px solid currentColor;
-  opacity: 0.85;
-}
-
-.button.wallet {
-  padding: 3px 12px 3px 3px;
+  opacity: 0.8;
 }
 
 .wallet-name {
@@ -226,34 +205,49 @@ p {
   text-overflow: ellipsis;
 }
 
+/* A button that looks like plain text. */
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.text-button:hover:not(:disabled) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.text-button:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.text-button svg {
+  width: 17px;
+  height: 17px;
+}
+
 .icon-button {
   display: inline-grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 30px;
+  height: 30px;
   padding: 0;
   border: 0;
   background: transparent;
+  color: var(--muted);
   cursor: pointer;
 }
 
 .icon-button:hover:not(:disabled) {
-  background: var(--ink);
-  color: var(--panel);
-}
-
-.icon-button:disabled {
-  cursor: default;
-}
-
-.spinning svg {
-  animation: spin 900ms linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
+  background: var(--soft);
+  color: var(--ink);
 }
 
 .link-button {
@@ -276,12 +270,12 @@ p {
   position: absolute;
   top: calc(100% + 4px);
   z-index: 20;
-  min-width: 230px;
+  min-width: 220px;
   padding: 4px 0;
   display: flex;
   flex-direction: column;
-  background: var(--panel);
-  border: var(--frame);
+  background: var(--page);
+  border: 1px solid var(--ink);
 }
 
 .menu-list.end {
@@ -296,12 +290,12 @@ p {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 9px 14px;
+  padding: 8px 14px;
   border: 0;
   background: none;
   text-align: left;
   text-decoration: none;
-  font-weight: 550;
+  font-weight: 500;
   font-size: 15px;
   cursor: pointer;
 }
@@ -315,7 +309,7 @@ p {
 .menu-note {
   padding: 8px 14px 10px;
   margin-bottom: 4px;
-  border-bottom: var(--divider);
+  border-bottom: 1px solid var(--line);
   font-size: 14px;
   font-weight: 600;
 }
@@ -329,30 +323,30 @@ p {
 }
 
 .dialog {
-  width: min(460px, calc(100vw - 24px));
+  width: min(440px, calc(100vw - 24px));
   padding: 0;
-  border: var(--frame);
-  background: var(--panel);
+  border: 1px solid var(--ink);
+  background: var(--page);
   color: var(--ink);
 }
 
 .dialog::backdrop {
-  background: rgb(20 21 24 / 0.45);
+  background: rgb(255 255 255 / 0.8);
 }
 
 .dialog-body {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 22px;
+  padding: 20px;
 }
 
 .dialog-title {
-  font-size: 22px;
-  font-weight: 800;
-  font-stretch: 115%;
-  letter-spacing: -0.015em;
-  line-height: 1.15;
+  font-size: 20px;
+  font-weight: 780;
+  font-stretch: 112%;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
 }
 
 /* ---------------------------------------------------------------- Forms */
@@ -384,17 +378,17 @@ p {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  font-weight: 650;
+  font-weight: 600;
   font-size: 14px;
 }
 
 .field input,
 .field textarea {
   width: 100%;
-  padding: 9px 11px;
-  border: var(--frame);
+  padding: 8px 10px;
+  border: 1px solid var(--ink);
   border-radius: 0;
-  background: var(--panel);
+  background: var(--page);
   resize: vertical;
 }
 
@@ -417,7 +411,6 @@ p {
 
 .count {
   font-size: 13px;
-  font-weight: 500;
   font-stretch: 90%;
   color: var(--muted);
 }
@@ -432,33 +425,29 @@ p {
   color: var(--muted);
 }
 
-.center {
-  text-align: center;
-}
-
 .faint {
   color: var(--muted);
 }
 
 /* ---------------------------------------------------------------- Page */
 
+/* One column of text. Thin lines separate the parts. */
 .page {
-  max-width: 680px;
+  max-width: 640px;
   margin: 0 auto;
-  padding: 20px 16px 120px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+  padding: 0 20px 120px;
 }
 
-.slab {
-  background: var(--panel);
-  border: var(--frame);
+.intro {
+  padding: 28px 0 24px;
+  font-size: 19px;
+  line-height: 1.4;
+  border-bottom: 1px solid var(--line);
 }
 
 .notice {
-  padding: 18px 20px;
-  font-weight: 550;
+  padding: 24px 0;
+  color: var(--muted);
 }
 
 div.notice {
@@ -468,144 +457,107 @@ div.notice {
 }
 
 .notice.error {
-  border-left: 6px solid var(--danger);
+  margin: 20px 0;
+  padding: 2px 0 2px 14px;
+  border-left: 3px solid var(--danger);
+  color: var(--ink);
 }
 
 .notice.error .hint {
   overflow-wrap: anywhere;
 }
 
-.intro {
-  padding: 22px 0 10px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 14px;
-}
-
-.intro-title {
-  font-size: clamp(38px, 9vw, 60px);
-  font-weight: 870;
-  font-stretch: 125%;
-  letter-spacing: -0.035em;
-  line-height: 0.97;
-  max-width: 11ch;
-}
-
-.intro-text {
-  max-width: 46ch;
-  font-size: 18px;
-  color: #2b2d31;
-}
-
 .setup {
-  padding: 20px;
+  padding: 24px 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  border-bottom: 1px solid var(--line);
 }
 
 .setup-title {
-  font-size: 24px;
-  font-weight: 820;
-  font-stretch: 115%;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
+  font-size: 20px;
+  font-weight: 780;
+  font-stretch: 112%;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
 }
 
 .banner {
-  padding: 16px 20px;
+  margin: 20px 0 0;
+  padding: 2px 0 2px 14px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
-  border-left: 6px solid var(--accent);
+  gap: 12px;
+  border-left: 3px solid var(--accent);
 }
 
 .banner p {
   flex: 1 1 260px;
 }
 
-/* The lists form one segmented control. */
 .tabs {
   display: flex;
   align-items: center;
-  margin-top: 4px;
+  gap: 22px;
+  border-bottom: 1px solid var(--line);
 }
 
 .tabs a {
-  padding: 7px 16px;
-  border: var(--frame);
-  font-weight: 650;
+  padding: 14px 0 11px;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  font-weight: 600;
   font-size: 15px;
+  color: var(--muted);
   text-decoration: none;
-  background: var(--panel);
-}
-
-.tabs a + a {
-  border-left: 0;
 }
 
 .tabs a:hover {
-  background: var(--hover);
+  color: var(--ink);
 }
 
 .tabs a[aria-current="page"] {
-  background: var(--ink);
-  color: var(--panel);
+  color: var(--ink);
+  border-bottom-color: var(--ink);
 }
 
-.tabs .icon-button {
+.tabs .text-button {
   margin-left: auto;
+  color: var(--muted);
 }
 
 .section-title {
-  font-size: 15px;
+  padding: 28px 0 10px;
+  font-size: 14px;
   font-weight: 700;
-  padding-top: 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.page > .hint {
+  padding: 24px 0;
 }
 
 .backbar {
   display: flex;
-}
-
-.button.back {
-  padding-left: 8px;
+  padding: 16px 0 4px;
 }
 
 /* ---------------------------------------------------------------- Posts */
 
 .post {
   position: relative;
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
-  gap: 14px;
-  padding: 16px 16px 12px;
+  padding: 18px 0 14px;
   cursor: pointer;
 }
 
 .post + .post {
-  border-top: var(--divider);
-}
-
-.post.feed:hover {
-  background: var(--hover);
+  border-top: 1px solid var(--line);
 }
 
 .post.focus {
   cursor: auto;
-}
-
-.post-avatar {
-  position: relative;
-  display: block;
-  height: fit-content;
-}
-
-.avatar {
-  display: block;
-  outline: 1px solid var(--ink);
-  outline-offset: -1px;
 }
 
 .post-main {
@@ -620,7 +572,7 @@ div.notice {
   align-items: center;
   gap: 8px;
   min-height: 24px;
-  font-size: 15px;
+  font-size: 14px;
   white-space: nowrap;
 }
 
@@ -648,18 +600,11 @@ div.notice {
 
 .post-head .menu {
   margin-left: auto;
-  margin-right: -8px;
-}
-
-.post-head .icon-button {
-  width: 32px;
-  height: 32px;
 }
 
 .post-context {
   align-self: flex-start;
   font-size: 14px;
-  font-weight: 550;
   color: var(--muted);
   text-decoration: none;
 }
@@ -672,7 +617,7 @@ div.notice {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 16px;
-  padding-top: 8px;
+  padding-top: 6px;
   font-size: 14px;
   font-stretch: 90%;
   color: var(--muted);
@@ -681,97 +626,84 @@ div.notice {
 .post-foot {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin-left: -8px;
+  align-items: baseline;
+  gap: 16px;
+  font-size: 14px;
 }
 
 .post-foot:empty {
   display: none;
 }
 
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 8px;
-  font-size: 14px;
-  font-weight: 650;
+.action {
+  font-weight: 600;
   color: var(--muted);
   text-decoration: none;
 }
 
-.chip:hover {
-  background: var(--accent-tint);
-  color: var(--accent-ink);
-}
-
-.chip svg {
-  width: 17px;
-  height: 17px;
+.action:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .tag {
-  padding: 2px 8px;
-  border: var(--divider);
-  font-size: 13px;
-  font-weight: 600;
-  font-stretch: 90%;
   color: var(--muted);
   text-decoration: none;
 }
 
 a.tag:hover {
   color: var(--ink);
-  border-color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .tag.mine {
-  border-color: var(--accent);
-  color: var(--accent-ink);
+  color: var(--accent);
+  font-weight: 600;
 }
 
-/* The parents in a thread are smaller. A line joins each one to the next post. */
-.post.parent {
-  grid-template-columns: 32px minmax(0, 1fr);
-  padding-left: 20px;
-  padding-bottom: 8px;
+/* The parents in a thread: small text on a line that leads to the selected post. */
+.thread .post.parent {
+  padding: 10px 0 10px 16px;
+  border-left: 2px solid var(--ink);
 }
 
-.post.parent .avatar {
-  width: 32px;
-  height: 32px;
-}
-
-.post.parent::before {
-  content: "";
-  position: absolute;
-  left: 35px;
-  top: 54px;
-  bottom: 0;
-  width: 2px;
-  background: var(--ink);
+.thread .post.parent:first-child {
+  margin-top: 14px;
 }
 
 .thread .post.parent + .post {
   border-top: 0;
-  padding-top: 6px;
 }
 
-/* A post that the user created a moment ago shows a blue tint for a short time. */
-.post.fresh {
+.post.parent .post-text {
+  font-size: 15.5px;
+  font-weight: 430;
+  font-stretch: 100%;
+  line-height: 1.45;
+  letter-spacing: 0;
+}
+
+/* A post that the user created a moment ago shows a blue bar for a short time. */
+.post.fresh::before {
+  content: "";
+  position: absolute;
+  left: -14px;
+  top: 18px;
+  bottom: 14px;
+  width: 3px;
+  background: var(--accent);
   animation: fresh 2400ms ease-out both;
 }
 
 @keyframes fresh {
   0%,
-  35% {
-    background: var(--accent-tint);
-    box-shadow: inset 4px 0 0 var(--accent);
+  45% {
+    opacity: 1;
   }
   100% {
-    background: var(--panel);
-    box-shadow: inset 4px 0 0 transparent;
+    opacity: 0;
   }
 }
 
@@ -785,24 +717,24 @@ a.tag:hover {
 
 .vol-loud {
   font-size: clamp(28px, 7vw, 40px);
-  font-weight: 820;
+  font-weight: 800;
   font-stretch: 125%;
   line-height: 1.04;
   letter-spacing: -0.025em;
 }
 
 .vol-big {
-  font-size: clamp(21px, 4.8vw, 26px);
-  font-weight: 700;
+  font-size: clamp(21px, 4.8vw, 25px);
+  font-weight: 680;
   font-stretch: 112%;
-  line-height: 1.17;
+  line-height: 1.18;
   letter-spacing: -0.012em;
 }
 
 .vol-normal {
-  font-size: 18.5px;
-  font-weight: 500;
-  line-height: 1.4;
+  font-size: 18px;
+  font-weight: 480;
+  line-height: 1.42;
 }
 
 .vol-quiet {
@@ -811,17 +743,9 @@ a.tag:hover {
   line-height: 1.5;
 }
 
-.post.parent .post-text {
-  font-size: 16px;
-  font-weight: 450;
-  font-stretch: 100%;
-  line-height: 1.45;
-  letter-spacing: 0;
-}
-
 .text-link {
   font-weight: inherit;
-  color: var(--accent-ink);
+  color: var(--accent);
   text-decoration-thickness: 1px;
   text-underline-offset: 0.15em;
 }
@@ -833,24 +757,21 @@ a.tag:hover {
 /* ---------------------------------------------------------------- Compose */
 
 .compose {
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
-  gap: 14px;
-  padding: 16px;
+  padding: 22px 0 14px;
+  border-bottom: 1px solid var(--line);
 }
 
 .compose-main {
-  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .compose textarea {
   display: block;
   width: 100%;
-  min-height: 44px;
-  padding: 4px 0;
+  min-height: 40px;
+  padding: 2px 0;
   border: 0;
   background: transparent;
   resize: none;
@@ -867,25 +788,19 @@ a.tag:hover {
 
 /* The placeholder must fit on one line, also on a small screen. */
 .compose textarea:placeholder-shown {
-  font-size: clamp(16px, 4.4vw, 26px);
+  font-size: clamp(16px, 4.4vw, 25px);
   font-weight: 560;
   font-stretch: 100%;
 }
 
 .compose textarea::placeholder {
-  color: #a3a6ac;
-}
-
-.slab:has(.compose:focus-within) {
-  border-color: var(--accent);
+  color: #a9acb2;
 }
 
 .compose-foot {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding-top: 10px;
-  border-top: var(--divider);
+  gap: 14px;
 }
 
 .compose-foot .button {
@@ -895,21 +810,11 @@ a.tag:hover {
 /* ---------------------------------------------------------------- Profile */
 
 .profile {
-  padding: 20px;
+  padding: 24px 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-}
-
-.profile-head {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.profile-head .avatar {
-  outline-width: 2px;
-  outline-offset: -2px;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
 }
 
 .profile-id {
@@ -922,7 +827,7 @@ a.tag:hover {
 
 .profile-name {
   font-size: clamp(28px, 7vw, 38px);
-  font-weight: 840;
+  font-weight: 820;
   font-stretch: 125%;
   letter-spacing: -0.03em;
   line-height: 1.02;
@@ -932,6 +837,7 @@ a.tag:hover {
 .profile-id .link-button {
   font-size: 14px;
   font-stretch: 90%;
+  color: var(--muted);
 }
 
 .profile-bio {
@@ -945,21 +851,22 @@ a.tag:hover {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 18px;
-  font-size: 15px;
+  font-size: 14px;
+  color: var(--muted);
 }
 
 .profile-stats strong {
-  font-weight: 800;
+  font-weight: 700;
+  color: var(--ink);
 }
 
 .owner {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  margin: 6px -20px -20px;
-  padding: 16px 20px 20px;
-  border-top: var(--frame);
-  background: var(--hover);
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
 }
 
 .earnings {
@@ -975,17 +882,17 @@ a.tag:hover {
 }
 
 .earnings-value {
-  font-size: 26px;
-  font-weight: 820;
-  font-stretch: 112%;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
+  font-size: 22px;
+  font-weight: 760;
+  font-stretch: 110%;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
 }
 
 .disclosure summary {
   cursor: pointer;
   font-weight: 600;
-  font-size: 15px;
+  font-size: 14px;
   width: fit-content;
 }
 
@@ -1001,12 +908,7 @@ a.tag:hover {
 
 .skeleton-block {
   display: block;
-  background: #eceef0;
-}
-
-.avatar-block {
-  width: 40px;
-  height: 40px;
+  background: var(--soft);
 }
 
 .skeleton-block.line {
@@ -1015,8 +917,8 @@ a.tag:hover {
 }
 
 .skeleton-block.line.short {
-  width: 34%;
-  height: 14px;
+  width: 30%;
+  height: 13px;
 }
 
 .skeleton-block.line.mid {
@@ -1043,15 +945,15 @@ a.tag:hover {
   align-items: center;
   gap: 10px;
   max-width: 560px;
-  padding: 11px 16px;
+  padding: 10px 16px;
   background: var(--ink);
-  color: var(--panel);
+  color: var(--page);
   font-weight: 600;
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .toast.done {
-  box-shadow: inset 5px 0 0 var(--accent);
+  box-shadow: inset 4px 0 0 var(--accent);
   padding-left: 20px;
 }
 
@@ -1066,60 +968,52 @@ a.tag:hover {
 
 .toast .icon-button {
   flex: none;
-  width: 32px;
-  height: 32px;
+  color: var(--page);
+}
+
+.toast .icon-button:hover {
+  background: rgb(255 255 255 / 0.15);
+  color: var(--page);
 }
 
 .spinner {
-  width: 14px;
-  height: 14px;
-  border: 2px solid var(--panel);
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--page);
   border-right-color: transparent;
   border-radius: 50%;
   animation: spin 800ms linear infinite;
 }
 
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 /* ---------------------------------------------------------------- Small screens */
 
 @media (max-width: 520px) {
+  .topbar-inner,
+  .page {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
   .topbar-inner {
-    padding: 8px 12px;
-    gap: 10px;
+    gap: 12px;
+  }
+
+  .topbar-actions {
+    gap: 14px;
   }
 
   .wordmark {
-    font-size: 20px;
+    font-size: 19px;
   }
 
   .echo.second {
     display: none;
-  }
-
-  .topbar .button {
-    min-height: 34px;
-    padding: 5px 11px;
-    font-size: 14px;
-  }
-
-  .topbar .button.wallet {
-    padding: 2px 10px 2px 2px;
-  }
-
-  .page {
-    padding: 14px 10px 110px;
-  }
-
-  .post,
-  .compose {
-    grid-template-columns: 34px minmax(0, 1fr);
-    gap: 11px;
-    padding: 14px 12px 10px;
-  }
-
-  .post .avatar,
-  .compose .avatar {
-    width: 34px;
-    height: 34px;
   }
 
   .post-head > .faint:not(.post-time) {
@@ -1133,11 +1027,58 @@ a.tag:hover {
   .wallet-name {
     max-width: 9ch;
   }
+
+  .post.fresh::before {
+    left: -10px;
+  }
 }
 
 @media (max-width: 420px) {
   .echo {
     display: none;
+  }
+
+  .topbar-inner,
+  .page {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .topbar-inner {
+    gap: 10px;
+  }
+
+  .topbar-actions {
+    gap: 12px;
+  }
+
+  .wordmark {
+    font-size: 17px;
+  }
+
+  .network {
+    font-size: 12px;
+  }
+
+  .topbar .text-button,
+  .topbar .button {
+    font-size: 13px;
+  }
+
+  .topbar .button {
+    padding: 5px 9px;
+  }
+}
+
+/* On the narrowest screens, the square alone marks the network. Its title gives the name. */
+@media (max-width: 370px) {
+  .network-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 
@@ -1150,8 +1091,7 @@ a.tag:hover {
     transition-duration: 1ms !important;
   }
 
-  .post.fresh {
+  .post.fresh::before {
     animation: none;
-    background: var(--accent-tint);
   }
 }

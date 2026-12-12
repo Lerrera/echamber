@@ -13,9 +13,7 @@ import { useCopy } from "../hooks";
 import { shortAddress, type ProfileEntry } from "../lib";
 import { profileHref } from "../route";
 import { NETWORK } from "../ui";
-import { Avatar } from "./Avatar";
 import { Dialog } from "./Dialog";
-import { SettingsIcon } from "./icons";
 import { Menu } from "./Menu";
 
 type TopBarProps = {
@@ -39,18 +37,18 @@ export function TopBar({ client, profile }: TopBarProps) {
           </span>
         </a>
         {NETWORK !== "mainnet" && (
-          <span className={NETWORK === "localnet" ? "network local" : "network"}>{NETWORK}</span>
+          <span
+            className={NETWORK === "localnet" ? "network local" : "network"}
+            title={`Network: ${NETWORK}`}
+          >
+            <span className="network-name">{NETWORK}</span>
+          </span>
         )}
         <div className="topbar-actions">
-          <button
-            type="button"
-            className="icon-button"
-            aria-label="Settings"
-            onClick={() => setSettings(true)}
-          >
-            <SettingsIcon />
+          <button type="button" className="text-button" onClick={() => setSettings(true)}>
+            Settings
           </button>
-          <WalletReadyGate client={client} fallback={<span className="button ghost">Wallet</span>}>
+          <WalletReadyGate client={client} fallback={<span className="button">Wallet</span>}>
             <WalletButton client={client} profile={profile} />
           </WalletReadyGate>
         </div>
@@ -77,10 +75,7 @@ export function WalletButton({ client, profile }: TopBarProps) {
         label="Wallet menu"
         triggerClassName="button wallet"
         trigger={
-          <>
-            <Avatar seed={profile?.address ?? wallet} size={24} />
-            <span className="wallet-name">{profile?.data.displayName || shortAddress(wallet)}</span>
-          </>
+          <span className="wallet-name">{profile?.data.displayName || shortAddress(wallet)}</span>
         }
       >
         {(close) => (
@@ -213,11 +208,11 @@ function Settings({ onCancel }: { onCancel: () => void }) {
       {!valid && <p className="field-error">Enter an http or https URL.</p>}
       <div className="row end">
         {current !== DEFAULT_RPC_URL && (
-          <button type="button" className="button ghost" onClick={() => apply(null)}>
+          <button type="button" className="button" onClick={() => apply(null)}>
             Use the default
           </button>
         )}
-        <button type="button" className="button ghost" onClick={onCancel}>
+        <button type="button" className="button" onClick={onCancel}>
           Cancel
         </button>
         <button type="submit" className="button primary" disabled={!valid || url === current}>

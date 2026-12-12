@@ -12,9 +12,8 @@ import {
 } from "../lib";
 import { navigate, postHref, postUrl, profileHref } from "../route";
 import { formatFullDate, volumeOf } from "../ui";
-import { Avatar } from "./Avatar";
 import { Dialog } from "./Dialog";
-import { MoreIcon, ReplyIcon } from "./icons";
+import { MoreIcon } from "./icons";
 import { Menu } from "./Menu";
 import { PostText } from "./PostText";
 
@@ -65,9 +64,6 @@ export function PostRow(props: PostRowProps) {
       onClick={open}
       aria-label={`Post by ${name}`}
     >
-      <a className="post-avatar" href={profileHref(post.authorProfile)} tabIndex={-1}>
-        <Avatar seed={post.authorProfile} size={variant === "parent" ? 32 : 40} />
-      </a>
       <div className="post-main">
         <header className="post-head">
           <a className="post-author" href={profileHref(post.authorProfile)}>
@@ -150,13 +146,10 @@ export function PostRow(props: PostRowProps) {
         {variant !== "parent" && (
           <footer className="post-foot">
             {variant === "feed" && (
-              <a
-                className="chip"
-                href={postHref(post.address)}
-                aria-label={`Reply, ${props.replyCount} replies`}
-              >
-                <ReplyIcon />
-                {props.replyCount > 0 ? props.replyCount : "Reply"}
+              <a className="action" href={postHref(post.address)}>
+                {props.replyCount === 0
+                  ? "Reply"
+                  : `${props.replyCount} ${props.replyCount === 1 ? "reply" : "replies"}`}
               </a>
             )}
             {isHolder && !authorHolds && <span className="tag mine">In your bag</span>}
@@ -182,7 +175,7 @@ export function PostRow(props: PostRowProps) {
               stay.
             </p>
             <div className="row end">
-              <button type="button" className="button ghost" onClick={() => setBurnOpen(false)}>
+              <button type="button" className="button" onClick={() => setBurnOpen(false)}>
                 Keep it
               </button>
               <button
@@ -251,7 +244,7 @@ function SendDialog(props: {
           </p>
         )}
         <div className="row end">
-          <button type="button" className="button ghost" onClick={close}>
+          <button type="button" className="button" onClick={close}>
             Cancel
           </button>
           <button type="submit" className="button primary" disabled={!valid || props.tx.pending}>
