@@ -1,0 +1,229 @@
+import { useState } from "react";
+import {
+  useConnect,
+  useConnectedWallet,
+  useDisconnect,
+  useWallets,
+  WalletReadyGate,
+} from "@solana/kit-plugin-wallet/react";
+import type { AppClient } from "../client";
+import { DEFAULT_RPC_URL, getRpcUrl, saveRpcUrl } from "../config";
+import { explorerAddressUrl } from "../explorer";
+import { useCopy } from "../hooks";
+import { shortAddress, type ProfileEntry } from "../lib";
+import { profileHref } from "../route";
+import { NETWORK } from "../ui";
+import { Avatar } from "./Avatar";
+import { Dialog } from "./Dialog";
+import { SettingsIcon } from "./icons";
+import { Menu } from "./Menu";
+
+type TopBarProps = {
+  client: AppClient;
+  /** The profile of the connected wallet, if it has one. */
+  profile: ProfileEntry | null;
+};
+
+export function TopBar({ client, profile }: TopBarProps) {
+  const [settings, setSettings] = useState(false);
+  return (
+    <header className="topbar">
+      <div className="topbar-inner">
+        <a href="#/" className="wordmark" aria-label="echamber home">
+          echamber
+          <span className="echo" aria-hidden="true">
+            ber
+          </span>
+          <span className="echo second" aria-hidden="true">
+            er
+          </span>
+        </a>
+        {NETWORK !== "mainnet" && (
+          <span className={NETWORK === "localnet" ? "network local" : "network"}>{NETWORK}</span>
+        )}
+        <div className="topbar-actions">
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Settings"
+            onClick={() => setSettings(true)}
+          >
+            <SettingsIcon />
+          </button>
+          <WalletReadyGate client={client} fallback={<span className="button ghost">Wallet</span>}>
+            <WalletButton client={client} profile={profile} />
+          </WalletReadyGate>
+        </div>
+      </div>
+      <Dialog open={settings} onClose={() => setSettings(false)} title="Settings">
+        <Settings onCancel={() => setSettings(false)} />
+      </Dialog>
+    </header>
+  );
+}
+
+/** The connect button. After the connection, a menu with the wallet and the profile. */
+export function WalletButton({ client, profile }: TopBarProps) {
+  const wallets = useWallets(client);
+  const connected = useConnectedWallet(client);
+  const { dispatch: connect, isRunning } = useConnect(client);
+  const { dispatch: disconnect } = useDisconnect(client);
+  const { copied, copy } = useCopy();
+
+  if (connected) {
+    const wallet = connected.account.address;
+    return (
+      <Menu
+        label="Wallet menu"
+        triggerClassName="button wallet"
+        trigger={
+          <>
+            <Avatar seed={profile?.address ?? wallet} size={24} />
+            <span className="wallet-name">{profile?.data.displayName || shortAddress(wallet)}</span>
+          </>
+        }
+      >
+        {(close) => (
+          <>
+            <p className="menu-note">
+              {connected.wallet.name} <span className="faint">{shortAddress(wallet)}</span>
+            </p>
+            {profile && (
+              <a role="menuitem" href={profileHref(profile.address)} onClick={close}>
+                Your profile
+              </a>
+            )}
+            <button type="button" role="menuitem" onClick={() => copy(wallet)}>
+              {copied ? "Copied" : "Copy wallet address"}
+            </button>
+            <a
+              role="menuitem"
+              href={explorerAddressUrl(wallet)}
+              target="_blank"
+              rel="noreferrer"
+              onClick={close}
+            >
+              View wallet in Explorer
+            </a>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                close();
+                disconnect();
+              }}
+            >
+              Disconnect
+            </button>
+          </>
+        )}
+      </Menu>
+    );
+  }
+
+  if (wallets.length === 0) {
+    return (
+      <a
+        className="button primary"
+        href="https://solana.com/solana-wallets"
+        target="_blank"
+        rel="noreferrer"
+      >
+        Get a wallet
+      </a>
+    );
+  }
+
+  if (wallets.length === 1) {
+    const [only] = wallets;
+    return (
+      <button
+        type="button"
+        className="button primary"
+        disabled={isRunning}
+        onClick={() => connect(only)}
+      >
+        {isRunning ? "Connecting…" : "Connect"}
+      </button>
+    );
+  }
+
+  return (
+    <Menu
+      label="Connect a wallet"
+      triggerClassName="button primary"
+      trigger={isRunning ? "Connecting…" : "Connect"}
+    >
+      {(close) =>
+        wallets.map((wallet) => (
+          <button
+            type="button"
+            role="menuitem"
+            key={wallet.name}
+            disabled={isRunning}
+            onClick={() => {
+              close();
+              connect(wallet);
+            }}
+          >
+            <img className="wallet-icon" src={wallet.icon} alt="" width={20} height={20} />
+            {wallet.name}
+          </button>
+        ))
+      }
+    </Menu>
+  );
+}
+
+function Settings({ onCancel }: { onCancel: () => void }) {
+  const current = getRpcUrl();
+  const [url, setUrl] = useState(current);
+  let valid = false;
+  try {
+    valid = ["http:", "https:"].includes(new URL(url).protocol);
+  } catch {
+    valid = false;
+  }
+  const apply = (value: string | null) => {
+    saveRpcUrl(value);
+    window.location.reload();
+  };
+  return (
+    <form
+      className="stack"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (valid) apply(url === DEFAULT_RPC_URL ? null : url);
+      }}
+    >
+      <label className="field">
+        <span className="field-label">RPC URL</span>
+        <input
+          value={url}
+          spellCheck={false}
+          inputMode="url"
+          aria-invalid={!valid}
+          onChange={(event) => setUrl(event.target.value.trim())}
+        />
+      </label>
+      <p className="hint">
+        The app reads every post from this RPC. It has no server of its own. Some public RPCs block
+        the profile search. If the feed does not load, use a different RPC.
+      </p>
+      {!valid && <p className="field-error">Enter an http or https URL.</p>}
+      <div className="row end">
+        {current !== DEFAULT_RPC_URL && (
+          <button type="button" className="button ghost" onClick={() => apply(null)}>
+            Use the default
+          </button>
+        )}
+        <button type="button" className="button ghost" onClick={onCancel}>
+          Cancel
+        </button>
+        <button type="submit" className="button primary" disabled={!valid || url === current}>
+          Save and reload
+        </button>
+      </div>
+    </form>
+  );
+}

@@ -9,6 +9,7 @@ import {
   getCreatePostInstructionAsync,
   getCreateProfileInstructionAsync,
   getProposeProfileAuthorityInstruction,
+  getUpdateProfileInstruction,
   getWithdrawEarningsInstruction,
 } from "../generated";
 import { postAddress } from "./addresses";
@@ -29,6 +30,21 @@ export async function createProfile(client: EchamberClient, displayName: string,
     wallet: client.identity,
     displayName,
     bio,
+  });
+  await client.sendTransaction([instruction]);
+}
+
+/** Changes the display name and the bio of a profile. `null` keeps the current value. */
+export async function updateProfile(
+  client: EchamberClient,
+  profile: Address,
+  changes: { displayName: string | null; bio: string | null },
+) {
+  const instruction = getUpdateProfileInstruction({
+    authority: client.identity,
+    profile,
+    displayName: changes.displayName,
+    bio: changes.bio,
   });
   await client.sendTransaction([instruction]);
 }

@@ -1,37 +1,22 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { address, type Address } from "@solana/kit";
-import { useConnectedWallet } from "@solana/kit-plugin-wallet/react";
+import { useConnectedWallet, WalletReadyGate } from "@solana/kit-plugin-wallet/react";
 import { useClient } from "@solana/react";
-import type { AppClient } from "./client";
-import { CHAIN } from "./config";
+import { rpcUrl, type AppClient } from "./client";
 import { Compose } from "./components/Compose";
-import { EmptyState, PostSkeleton } from "./components/Feedback";
-import { BackIcon, LogoMark, RefreshIcon } from "./components/icons";
-import { PostCard, type PostVariant } from "./components/PostCard";
-import { ProfilePanel } from "./components/ProfilePanel";
-import { ProfileView } from "./components/ProfileView";
-import { About, Settings } from "./components/Settings";
-import { ThreadView } from "./components/ThreadView";
+import { BackIcon, RefreshIcon } from "./components/icons";
+import { PostRow, type PostVariant } from "./components/PostRow";
+import { ProfileForm } from "./components/ProfileForm";
+import { ProfilePage } from "./components/ProfilePage";
+import { Skeleton } from "./components/Skeleton";
 import { Toast } from "./components/Toast";
-import { WalletBar } from "./components/WalletBar";
-import { useEchamberData, useNow, useTransaction } from "./hooks";
-import { shortAddress, type Post } from "./lib";
-import { goBack, hrefFor, navigate, useRoute, type FeedTab } from "./route";
+import { TopBar, WalletButton } from "./components/TopBar";
+import { useEchamberData, useNow, useThread, useTransaction } from "./hooks";
+import { acceptProfileAuthority, shortAddress, type Post, type ProfileEntry } from "./lib";
+import { goBack, useRoute } from "./route";
 
-const TAB_LABELS: Record<FeedTab, string> = {
-  all: "All posts",
-  mine: "My posts",
-  owned: "Owned by me",
-};
-
-const EMPTY_TEXT: Record<FeedTab, string> = {
-  all: "No posts yet. Write the first one.",
-  mine: "You have not posted yet.",
-  owned: "This wallet does not own any posts.",
-};
-
-/** "solana:devnet" gives "devnet". */
-const NETWORK = CHAIN.replace(/^solana:/, "");
+/** A new post keeps its highlight for this time. */
+const FRESH_MS = 2400;
 
 export function App() {
   const client = useClient<AppClient>();
@@ -41,14 +26,29 @@ export function App() {
     client.rpc,
     wallet,
   );
-  const tx = useTransaction(refresh);
+  // Pages with their own data (profiles, threads) load again when this value changes.
+  const [refreshKey, setRefreshKey] = useState(0);
+  const reload = () => {
+    refresh();
+    setRefreshKey((key) => key + 1);
+  };
+  const tx = useTransaction(reload);
   const route = useRoute();
   const now = useNow();
-  /** The post that the user wants to reply to. The reply box takes the focus once. */
-  const [replyIntent, setReplyIntent] = useState<Address | null>(null);
+  const [fresh, setFresh] = useState<Address | null>(null);
+
+  useEffect(() => {
+    if (!fresh) return;
+    const timer = setTimeout(() => setFresh(null), FRESH_MS);
+    return () => clearTimeout(timer);
+  }, [fresh]);
 
   const feed = useMemo(() => data?.feed ?? [], [data]);
   const postsByAddress = useMemo(() => new Map(feed.map((post) => [post.address, post])), [feed]);
+  const byAuthority = useMemo(
+    () => new Map((data?.profiles ?? []).map((profile) => [profile.data.authority, profile])),
+    [data],
+  );
   const replyCounts = useMemo(() => {
     const counts = new Map<Address, number>();
     for (const post of feed) {
@@ -60,241 +60,294 @@ export function App() {
   const nameOf = (profile: Address) =>
     byAddress.get(profile)?.data.displayName || shortAddress(profile);
 
-  /** Returns the display name of the author of a post, if the app knows the post. */
-  const authorOf = (post: Address | null): string | null => {
-    const known = post ? postsByAddress.get(post) : undefined;
-    return known ? nameOf(known.authorProfile) : null;
+  const renderPost = (post: Post, variant: PostVariant = "feed", showContext = true) => {
+    const parent = post.parent ? postsByAddress.get(post.parent) : undefined;
+    return (
+      <PostRow
+        key={post.address}
+        post={post}
+        author={byAddress.get(post.authorProfile)}
+        holder={byAuthority.get(post.owner)}
+        wallet={wallet}
+        now={now}
+        replyCount={replyCounts.get(post.address) ?? 0}
+        replyingTo={
+          showContext && post.parent ? (parent ? nameOf(parent.authorProfile) : "a post") : null
+        }
+        variant={variant}
+        fresh={post.address === fresh}
+        tx={tx}
+      />
+    );
   };
-
-  const reply = (post: Address) => {
-    setReplyIntent(post);
-    navigate({ kind: "post", address: post });
-  };
-
-  const renderPost = (post: Post, variant: PostVariant = "feed", showReplyContext = true) => (
-    <PostCard
-      key={post.address}
-      post={post}
-      author={byAddress.get(post.authorProfile)}
-      wallet={wallet}
-      now={now}
-      replyCount={replyCounts.get(post.address) ?? 0}
-      parentName={authorOf(post.parent)}
-      variant={variant}
-      showReplyContext={showReplyContext}
-      onReply={reply}
-      tx={tx}
-    />
-  );
 
   const maxBytes = data?.config.maxPostLen ?? 500;
-  const tabs: FeedTab[] = ["all"];
-  if (mine) tabs.push("mine");
-  if (wallet) tabs.push("owned");
-  const tab = route.kind === "feed" ? route.tab : "all";
 
-  const tabPosts = useMemo((): Post[] => {
-    if (tab === "mine") return mine ? feed.filter((post) => post.authorProfile === mine.address) : [];
-    if (tab === "owned") return wallet ? feed.filter((post) => post.owner === wallet) : [];
-    return feed;
-  }, [feed, tab, mine, wallet]);
-
-  // The title of the page in the bar above the list, and in the browser tab.
-  let title = "";
   let content: ReactNode;
   switch (route.kind) {
     case "feed":
+    case "bag":
+    case "missing": {
+      const bag = route.kind === "bag";
+      const posts = bag ? feed.filter((post) => post.owner === wallet) : feed;
       content = (
         <>
+          {!wallet && <Intro client={client} />}
+          {pending.map((profile) => (
+            <PendingMove key={profile.address} profile={profile} tx={tx} />
+          ))}
+          {wallet && data && !mine && pending.length === 0 && (
+            <section className="slab setup">
+              <h2 className="setup-title">Pick a name. Then post.</h2>
+              <p className="hint">
+                Your profile keeps your name, your posts, and the royalties when someone resells
+                them.
+              </p>
+              <ProfileForm tx={tx} />
+            </section>
+          )}
           {mine && (
-            <Compose
-              profile={mine.address}
-              name={mine.data.displayName}
-              maxBytes={maxBytes}
-              replyTo={null}
-              tx={tx}
-            />
+            <div className="slab">
+              <Compose
+                profile={mine}
+                maxBytes={maxBytes}
+                replyTo={null}
+                tx={tx}
+                onPosted={setFresh}
+              />
+            </div>
           )}
-          {!data && !error && <PostSkeleton />}
-          {data && !tabs.includes(tab) && (
-            <EmptyState>Connect a wallet to see this list.</EmptyState>
+
+          <nav className="tabs" aria-label="Lists">
+            <a href="#/" aria-current={bag ? undefined : "page"}>
+              Everyone
+            </a>
+            {wallet && (
+              <a href="#/bag" aria-current={bag ? "page" : undefined}>
+                Your bag
+              </a>
+            )}
+            <button
+              type="button"
+              className={loading ? "icon-button spinning" : "icon-button"}
+              aria-label="Refresh"
+              disabled={loading}
+              onClick={reload}
+            >
+              <RefreshIcon />
+            </button>
+          </nav>
+
+          {error && <FeedError error={error} onRetry={reload} />}
+          {!data && !error && <Skeleton />}
+          {data && bag && !wallet && (
+            <p className="slab notice">Connect a wallet to see the posts that it holds.</p>
           )}
-          {data && tabs.includes(tab) && tabPosts.length === 0 && (
-            <EmptyState>{EMPTY_TEXT[tab]}</EmptyState>
+          {data && posts.length === 0 && (!bag || wallet) && (
+            <p className="slab notice">
+              {bag
+                ? "Your bag is empty. Posts that this wallet holds show up here."
+                : "Nothing on-chain yet. Write the first post."}
+            </p>
           )}
-          {tabs.includes(tab) && tabPosts.map((post) => renderPost(post))}
+          {posts.length > 0 && (
+            <div className="slab list">{posts.map((post) => renderPost(post))}</div>
+          )}
         </>
       );
       break;
+    }
 
-    case "post": {
-      const focus = route.address;
-      title = postsByAddress.has(focus) ? `Post by ${authorOf(focus)}` : "Post";
+    case "post":
       content = (
-        <ThreadView
-          key={focus}
-          focus={focus}
-          rpc={client.rpc}
+        <Thread
+          key={route.address}
+          focus={route.address}
           known={postsByAddress}
-          ready={data !== null}
-          replies={feed.filter((post) => post.parent === focus).reverse()}
+          feed={feed}
+          loaded={data !== null}
           renderPost={renderPost}
-          replyBox={(focused) =>
+          reply={
             mine ? (
-              <Compose
-                key={`reply-${focused.address}`}
-                profile={mine.address}
-                name={mine.data.displayName}
-                maxBytes={maxBytes}
-                replyTo={focused.address}
-                replyToName={nameOf(focused.authorProfile)}
-                autoFocus={replyIntent === focused.address}
-                onFocused={() => setReplyIntent(null)}
-                tx={tx}
-              />
+              <div className="slab">
+                <Compose
+                  profile={mine}
+                  maxBytes={maxBytes}
+                  replyTo={route.address}
+                  tx={tx}
+                  onPosted={setFresh}
+                />
+              </div>
             ) : (
-              <p className="reply-hint muted small">
-                {wallet ? "Create a profile to reply." : "Connect a wallet to reply."}
+              <p className="slab notice">
+                {wallet
+                  ? "Create a profile on the home page to reply."
+                  : "Connect a wallet to reply."}
               </p>
             )
           }
         />
       );
       break;
-    }
 
     case "profile": {
       const profile = byAddress.get(route.address);
-      title = profile ? profile.data.displayName : "Profile";
       content = (
-        <ProfileView
-          key={route.address}
-          address={route.address}
-          profile={profile}
-          ready={data !== null}
-          isMine={mine?.address === route.address}
-          feedPosts={feed.filter((post) => post.authorProfile === route.address)}
-          rpc={client.rpc}
-          tx={tx}
-          refreshKey={data}
-          renderPost={renderPost}
-        />
+        <>
+          <BackButton />
+          {!data && !error && <Skeleton />}
+          {error && <FeedError error={error} onRetry={reload} />}
+          {data && !profile && <p className="slab notice">No profile lives at this address.</p>}
+          {profile && (
+            <ProfilePage
+              key={profile.address}
+              profile={profile}
+              rpc={client.rpc}
+              isMine={profile.address === mine?.address}
+              tx={tx}
+              refreshKey={refreshKey}
+              renderPost={(post) => renderPost(post)}
+            />
+          )}
+        </>
       );
       break;
     }
-
-    case "missing":
-      title = "Not found";
-      content = (
-        <EmptyState action={<a className="button secondary" href="#/">Go to the feed</a>}>
-          This page does not exist.
-        </EmptyState>
-      );
-      break;
   }
 
-  useEffect(() => {
-    document.title = title ? `${title} · echamber` : "echamber";
-  }, [title]);
+  return (
+    <>
+      <TopBar client={client} profile={mine} />
+      <main className="page">{content}</main>
+      <Toast status={tx.status} onDismiss={tx.dismiss} />
+    </>
+  );
+}
 
-  const viewingOwnProfile = route.kind === "profile" && mine?.address === route.address;
-  // The profile card asks the user to act: connect, create a profile, or accept a profile.
-  const needsAction = !wallet || (data !== null && (!mine || pending.length > 0));
-  // On small screens, the sidebar shows above the feed only if the user must act.
-  const sidebarClass = [
-    "sidebar",
-    needsAction ? "needs-action" : "settled",
-    route.kind === "feed" ? "on-feed" : "",
-  ].join(" ");
+/** The first thing a visitor without a wallet sees. */
+function Intro({ client }: { client: AppClient }) {
+  return (
+    <section className="intro">
+      <h1 className="intro-title">Every post is an NFT.</h1>
+      <p className="intro-text">
+        The text lives on Solana, not on a server. Hold it, sell it, or burn it. Nobody can edit it.
+      </p>
+      <WalletReadyGate client={client} fallback={null}>
+        <WalletButton client={client} profile={null} />
+      </WalletReadyGate>
+    </section>
+  );
+}
+
+function PendingMove({
+  profile,
+  tx,
+}: {
+  profile: ProfileEntry;
+  tx: ReturnType<typeof useTransaction>;
+}) {
+  return (
+    <section className="slab banner">
+      <p>
+        <strong>{profile.data.displayName || shortAddress(profile.address)}</strong> wants to move
+        to this wallet. Accept to take control of the profile, its posts, and its earnings.
+      </p>
+      <button
+        type="button"
+        className="button primary"
+        disabled={tx.pending}
+        onClick={() =>
+          void tx.run({ pending: "Accepting…", done: "The profile is yours now." }, (client) =>
+            acceptProfileAuthority(client, profile.address),
+          )
+        }
+      >
+        Accept
+      </button>
+    </section>
+  );
+}
+
+function FeedError({ error, onRetry }: { error: string; onRetry: () => void }) {
+  return (
+    <div className="slab notice error">
+      <p>
+        Could not read from the RPC at <strong>{rpcUrl}</strong>. Try again, or change the RPC in
+        the settings.
+      </p>
+      <p className="hint">{error}</p>
+      <div className="row">
+        <button type="button" className="button ghost" onClick={onRetry}>
+          Try again
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function BackButton() {
+  return (
+    <div className="backbar">
+      <button type="button" className="button ghost back" onClick={goBack}>
+        <BackIcon /> Back
+      </button>
+    </div>
+  );
+}
+
+type ThreadProps = {
+  focus: Address;
+  known: Map<Address, Post>;
+  feed: Post[];
+  loaded: boolean;
+  renderPost: (post: Post, variant?: PostVariant, showContext?: boolean) => ReactNode;
+  reply: ReactNode;
+};
+
+function Thread({ focus, known, feed, loaded, renderPost, reply }: ThreadProps) {
+  const client = useClient<AppClient>();
+  // Wait for the feed. Most posts are in it, so the thread does not load them again.
+  const thread = useThread(client.rpc, loaded ? focus : null, known);
+  const replies = useMemo(
+    () =>
+      feed
+        .filter((post) => post.parent === focus)
+        .sort((a, b) => a.createdAt - b.createdAt || Number(a.index - b.index)),
+    [feed, focus],
+  );
 
   return (
-    <div className="app">
-      <header className="topbar">
-        <div className="topbar-inner">
-          <a
-            className="brand"
-            href="#/"
-            onClick={() => {
-              if (route.kind === "feed" && route.tab === "all")
-                window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
-          >
-            <LogoMark />
-            <span>echamber</span>
-          </a>
-          <div className="topbar-right">
-            <span className={`network ${NETWORK}`} title={`Network: ${CHAIN}`}>
-              <span className="dot" /> {NETWORK}
-            </span>
-            <WalletBar client={client} profile={mine?.address} />
+    <>
+      <BackButton />
+      {(!loaded || thread.loading) && !thread.focused && <Skeleton />}
+      {thread.notFound && (
+        <p className="slab notice">This post does not exist. Maybe its holder burned it.</p>
+      )}
+      {thread.failed && !thread.focused && (
+        <p className="slab notice error">Could not load this post from the RPC.</p>
+      )}
+      {thread.focused && (
+        <>
+          <div className="slab list thread">
+            {thread.parents.map((post) => renderPost(post, "parent", false))}
+            {renderPost(thread.focused, "focus", thread.parents.length === 0)}
           </div>
-        </div>
-      </header>
-
-      <main className="columns">
-        <section className="feed" aria-label={title || "Feed"}>
-          <nav className="feed-bar">
-            {route.kind === "feed" ? (
-              <div className="tabs" role="tablist" aria-label="Lists">
-                {tabs.map((value) => (
-                  <a
-                    role="tab"
-                    key={value}
-                    href={hrefFor({ kind: "feed", tab: value })}
-                    aria-selected={tab === value}
-                    className={tab === value ? "tab active" : "tab"}
-                  >
-                    {TAB_LABELS[value]}
-                  </a>
-                ))}
+          {reply}
+          {replies.length > 0 && (
+            <>
+              <h2 className="section-title">
+                {replies.length} {replies.length === 1 ? "reply" : "replies"}
+              </h2>
+              <div className="slab list">
+                {replies.map((post) => renderPost(post, "feed", false))}
               </div>
-            ) : (
-              <div className="page-title">
-                <button type="button" className="icon-button" aria-label="Back" onClick={goBack}>
-                  <BackIcon />
-                </button>
-                <strong>{title}</strong>
-              </div>
-            )}
-            <button
-              type="button"
-              className={loading ? "icon-button spinning" : "icon-button"}
-              aria-label="Refresh"
-              title="Refresh"
-              disabled={loading}
-              onClick={refresh}
-            >
-              <RefreshIcon />
-            </button>
-          </nav>
-
-          {error && (
-            <div className="banner error" role="alert">
-              <strong>Cannot load the feed.</strong> {error}
-            </div>
+            </>
           )}
-
-          <div className="timeline">{content}</div>
-        </section>
-
-        <aside className={sidebarClass}>
-          {!(viewingOwnProfile && pending.length === 0) && (
-            <ProfilePanel
-              wallet={wallet}
-              mine={mine}
-              pending={pending}
-              loaded={data !== null}
-              rpc={client.rpc}
-              tx={tx}
-              refreshKey={data}
-            />
-          )}
-          <About config={data?.config ?? null} />
-          <Settings />
-        </aside>
-      </main>
-
-      <Toast tx={tx} />
-    </div>
+          <p className="hint center">
+            The app finds replies among the newest posts of each author.
+          </p>
+        </>
+      )}
+    </>
   );
 }

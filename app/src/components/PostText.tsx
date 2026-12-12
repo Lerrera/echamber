@@ -5,14 +5,14 @@ import type { ReactNode } from "react";
 const URL_PATTERN = /\bhttps?:\/\/[^\s<>"'`]+/gi;
 /** Punctuation at the end of a link is usually part of the sentence. */
 const TRAILING_PUNCTUATION = /[.,;:!?)\]}'"]+$/;
-const MAX_LINK_LABEL = 48;
+const MAX_LINK_LABEL = 40;
 
 function linkLabel(url: URL): string {
   const label = `${url.host}${url.pathname === "/" ? "" : url.pathname}${url.search}${url.hash}`;
   return label.length > MAX_LINK_LABEL ? `${label.slice(0, MAX_LINK_LABEL - 1)}…` : label;
 }
 
-export function RichText({ text }: { text: string }) {
+export function PostText({ text }: { text: string }) {
   const parts: ReactNode[] = [];
   let last = 0;
   for (const match of text.matchAll(URL_PATTERN)) {
