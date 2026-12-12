@@ -254,3 +254,27 @@ export function useThread(rpc: ForeverinkRpc, focus: Address | null, known: Map<
     failed,
   };
 }
+
+/**
+ * A choice (on or off) that the browser keeps in localStorage. Without localStorage (for example,
+ * in some private windows), the choice stays only until the page closes.
+ */
+export function useStoredFlag(key: string, initial: boolean): [boolean, (value: boolean) => void] {
+  const [value, setValue] = useState(() => {
+    try {
+      const stored = localStorage.getItem(key);
+      return stored === null ? initial : stored === "1";
+    } catch {
+      return initial;
+    }
+  });
+  const update = (next: boolean) => {
+    setValue(next);
+    try {
+      localStorage.setItem(key, next ? "1" : "0");
+    } catch {
+      // Keep the choice in memory only.
+    }
+  };
+  return [value, update];
+}

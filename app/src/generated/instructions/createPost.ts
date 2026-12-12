@@ -197,6 +197,10 @@ export type CreatePostAsyncInput<
   post: TAccountPost;
   collection: TAccountCollection;
   coreAuthority?: TAccountCoreAuthority;
+  /**
+   * The post that this post answers. Leave it out for a post that is not a reply.
+   * The parent must be a post in the collection that is not a reply.
+   */
   parent?: TAccountParent;
   systemProgram?: TAccountSystemProgram;
   mplCoreProgram?: TAccountMplCoreProgram;
@@ -463,6 +467,10 @@ export type CreatePostInput<
   post: TAccountPost;
   collection: TAccountCollection;
   coreAuthority: TAccountCoreAuthority;
+  /**
+   * The post that this post answers. Leave it out for a post that is not a reply.
+   * The parent must be a post in the collection that is not a reply.
+   */
   parent?: TAccountParent;
   systemProgram?: TAccountSystemProgram;
   mplCoreProgram?: TAccountMplCoreProgram;
@@ -703,6 +711,10 @@ export type ParsedCreatePostInstruction<
     post: TAccountMetas[3];
     collection: TAccountMetas[4];
     coreAuthority: TAccountMetas[5];
+    /**
+     * The post that this post answers. Leave it out for a post that is not a reply.
+     * The parent must be a post in the collection that is not a reply.
+     */
     parent?: TAccountMetas[6] | undefined;
     systemProgram: TAccountMetas[7];
     mplCoreProgram: TAccountMetas[8];

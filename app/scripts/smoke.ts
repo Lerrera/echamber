@@ -113,6 +113,17 @@ async function main() {
     parent: post,
   });
 
+  step("A reply to a reply fails.");
+  const nested = await createPost(alice, {
+    profile: aliceProfile.address,
+    text: "reply to a reply",
+    parent: reply,
+  }).then(
+    () => null,
+    (error: unknown) => describeError(error),
+  );
+  assert.equal(nested, "Parent is a reply: replies cannot have replies");
+
   step("Load the global feed from the RPC.");
   let feed = await loadFeed(alice.rpc, await loadProfiles(alice.rpc));
   const loaded = feed.find((p) => p.address === post);

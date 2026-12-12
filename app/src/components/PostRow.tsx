@@ -145,7 +145,8 @@ export function PostRow(props: PostRowProps) {
 
         {variant !== "parent" && (
           <footer className="post-foot">
-            {variant === "feed" && (
+            {/* Replies cannot get replies. Old replies to replies still show their count. */}
+            {variant === "feed" && (!post.parent || props.replyCount > 0) && (
               <a className="action" href={postHref(post.address)}>
                 {props.replyCount === 0
                   ? "Reply"
@@ -172,7 +173,7 @@ export function PostRow(props: PostRowProps) {
           <Dialog open={burnOpen} onClose={() => setBurnOpen(false)} title="Burn this post?">
             <p>
               The NFT and its text leave the chain for good. Nobody can bring it back. Replies to it
-              stay.
+              stay, and their images on Arweave still show its text.
             </p>
             <div className="row end">
               <button type="button" className="button" onClick={() => setBurnOpen(false)}>

@@ -13,6 +13,9 @@
   --danger: #d40030;
   --signal: #f2a900;
 
+  /* The width of the text column, padding included. */
+  --column: 720px;
+
   --font: "Archivo Variable", "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
 
   color-scheme: light;
@@ -72,7 +75,7 @@ p {
 }
 
 .topbar-inner {
-  max-width: 640px;
+  max-width: var(--column);
   margin: 0 auto;
   padding: 0 20px;
   display: flex;
@@ -112,7 +115,9 @@ p {
   }
 }
 
-/* The network name with a square: yellow for test networks, grey for a local validator. */
+/* The network name with a square: yellow for test networks, grey for a local validator.
+   On wide screens, it goes to the left edge of the bar, away from the column.
+   Without room there, it follows the wordmark. */
 .network {
   display: inline-flex;
   align-items: center;
@@ -121,6 +126,15 @@ p {
   font-weight: 600;
   font-stretch: 90%;
   color: var(--muted);
+}
+
+@media (min-width: 980px) {
+  .network {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 24px;
+  }
 }
 
 .network::before {
@@ -443,10 +457,60 @@ a.text-button[aria-current] {
 /* ---------------------------------------------------------------- Page */
 
 /* One column of text. Thin lines separate the parts. */
-.page {
-  max-width: 640px;
+.page,
+.column {
+  max-width: var(--column);
   margin: 0 auto;
-  padding: 0 20px 120px;
+  padding: 0 20px;
+}
+
+/* Room for the toast under the last item. */
+.page,
+.feed-list > .column {
+  padding-bottom: 120px;
+}
+
+/* On the feed, the page does not scroll. The top bar, the post box, and the tabs stay in place.
+   Only the post list scrolls, so the post box stays in reach. */
+.shell.fixed {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.shell.fixed > .topbar {
+  flex: none;
+}
+
+.feed {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* A long draft or the image preview can make the head tall. Then the head scrolls too,
+   and the list keeps at least 40% of the height. */
+.feed-head {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.feed-list {
+  flex: 1 0 40%;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* A scrollbar takes width on one side only. Space on both sides keeps the column in the center,
+   in line with the top bar. */
+.feed-head,
+.feed-list {
+  scrollbar-gutter: stable both-edges;
 }
 
 .notice {
@@ -527,9 +591,40 @@ div.notice {
   border-bottom-color: var(--ink);
 }
 
-.tabs .text-button {
+/* "Show replies" and "Refresh" sit at the right end of the tabs. */
+.tabs-tools {
+  display: flex;
+  align-items: center;
+  gap: 18px;
   margin-left: auto;
+}
+
+.tabs .text-button {
   color: var(--muted);
+}
+
+/* A checkbox with a text label, in the style of the text buttons. */
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+.toggle:hover {
+  color: var(--ink);
+}
+
+.toggle input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--ink);
+  cursor: pointer;
 }
 
 .section-title {
@@ -720,7 +815,7 @@ a.tag:hover {
 }
 
 .vol-loud {
-  font-size: clamp(28px, 7vw, 40px);
+  font-size: clamp(24px, 6vw, 30px);
   font-weight: 800;
   font-stretch: 125%;
   line-height: 1.04;
@@ -728,7 +823,7 @@ a.tag:hover {
 }
 
 .vol-big {
-  font-size: clamp(21px, 4.8vw, 25px);
+  font-size: clamp(20px, 4.6vw, 23px);
   font-weight: 680;
   font-stretch: 112%;
   line-height: 1.18;
@@ -792,7 +887,7 @@ a.tag:hover {
 
 /* The placeholder must fit on one line, also on a small screen. */
 .compose textarea:placeholder-shown {
-  font-size: clamp(16px, 4.4vw, 25px);
+  font-size: clamp(16px, 4.4vw, 23px);
   font-weight: 560;
   font-stretch: 100%;
 }
@@ -1059,8 +1154,15 @@ a.tag:hover {
   padding-top: 18px;
 }
 
+/* The title of a part. It is larger than the text of the part. */
 .about-page > .section-title {
   margin-top: 28px;
+  padding-top: 18px;
+  font-size: 20px;
+  font-weight: 760;
+  font-stretch: 112%;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
 }
 
 /* The one warning: the same size as the copy, with a black bar on the left. */
@@ -1074,7 +1176,7 @@ a.tag:hover {
   font-weight: 600;
 }
 
-/* A future plan: a bold title and a short paragraph. */
+/* A plan: a bold title and one or more paragraphs, in the size of the other about text. */
 .plan {
   padding: 18px 0 16px;
   display: flex;
@@ -1095,7 +1197,13 @@ a.tag:hover {
 }
 
 .plan p {
-  max-width: 60ch;
+  max-width: 36em;
+  font-size: 17.5px;
+  line-height: 1.45;
+}
+
+.plan p + p {
+  padding-top: 4px;
 }
 
 /* Numbered steps: 01, 02, ... in a narrow column on the left. */
@@ -1268,6 +1376,19 @@ a.tag:hover {
   color: var(--muted);
 }
 
+/* A reply to a reply: the program refuses it. */
+.thread-post.refused {
+  border-style: dashed;
+  border-color: var(--danger);
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.thread-post.refused em {
+  color: var(--danger);
+  text-decoration: none;
+}
+
 /* A bar in parts. A 2px white gap separates the parts. Labels sit under the bar. */
 .split-bar {
   display: flex;
@@ -1371,6 +1492,11 @@ a.tag:hover {
   font-weight: 600;
 }
 
+/* A full address. On small screens, it breaks at any character. */
+.address {
+  overflow-wrap: anywhere;
+}
+
 .about-end {
   margin-top: 36px;
   padding: 24px 0 0;
@@ -1390,7 +1516,7 @@ a.tag:hover {
 
 /* Without room in the margin, the page list goes above the page as tabs.
    The tabs scroll sideways when they do not fit. */
-@media (max-width: 1099px) {
+@media (max-width: 1179px) {
   .about-nav {
     position: static;
     width: auto;
@@ -1541,7 +1667,8 @@ a.tag:hover {
 
 @media (max-width: 520px) {
   .topbar-inner,
-  .page {
+  .page,
+  .column {
     padding-left: 16px;
     padding-right: 16px;
   }
@@ -1585,7 +1712,8 @@ a.tag:hover {
 
 @media (max-width: 420px) {
   .topbar-inner,
-  .page {
+  .page,
+  .column {
     padding-left: 14px;
     padding-right: 14px;
   }

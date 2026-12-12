@@ -181,6 +181,10 @@ export type Foreverink = {
         },
         {
           "name": "parent",
+          "docs": [
+            "The post that this post answers. Leave it out for a post that is not a reply.",
+            "The parent must be a post in the collection that is not a reply."
+          ],
           "optional": true
         },
         {
@@ -929,6 +933,11 @@ export type Foreverink = {
       "code": 6013,
       "name": "noUriPrefix",
       "msg": "Post images are off: the URI prefix is empty"
+    },
+    {
+      "code": 6014,
+      "name": "replyToReply",
+      "msg": "Parent is a reply: replies cannot have replies"
     }
   ],
   "types": [

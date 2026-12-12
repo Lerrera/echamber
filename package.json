@@ -10,7 +10,8 @@
     "test": "bash scripts/test.sh",
     "init": "ts-node -P ./tsconfig.json scripts/init.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "admin": "ts-node -P ./tsconfig.json scripts/admin.ts"
+    "admin": "ts-node -P ./tsconfig.json scripts/admin.ts",
+    "idl:publish": "bash scripts/publish-idl.sh"
   },
   "dependencies": {
     "@coral-xyz/anchor": "0.32.1",
@@ -20,6 +21,7 @@
     "@solana/web3.js": "^1.99.0"
   },
   "devDependencies": {
+    "@solana-program/program-metadata": "^0.11.0",
     "@types/bn.js": "^5.1.6",
     "@types/chai": "^4.3.20",
     "@types/mocha": "^10.0.10",

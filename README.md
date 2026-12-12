@@ -40,20 +40,20 @@ A later version adds paid likes with a program upgrade. `Config.reserved` has sp
 | `create_profile` | Any wallet |
 | `update_profile`, `propose_profile_authority`, `withdraw_earnings` | The profile authority |
 | `accept_profile_authority` | The proposed new authority |
-| `create_post(text, image?)` | The profile authority. The maximum text length is 500 bytes. The optional `parent` account makes the post a reply. The optional `image` is the 32-byte Arweave id of the metadata JSON. A client that sends only `text` creates a post without an image. |
+| `create_post(text, image?)` | The profile authority. The maximum text length is 500 bytes. The optional `parent` account makes the post a reply. The parent must be a post that is not a reply (error `ReplyToReply`). The optional `image` is the 32-byte Arweave id of the metadata JSON. A client that sends only `text` creates a post without an image. |
 
 ### Images
 
 Wallets show an image for each NFT. The app makes it before the mint:
 
-1. The app draws the text as a 1000×1000 grayscale PNG (`app/src/image/render.ts`). It uses resvg (WebAssembly), a static instance of Archivo (`app/src/image/archivo-image.ttf`), and fflate for the PNG compression. Thus, the same text gives the same PNG bytes on every device.
+1. The app draws the text as a 1000×1000 grayscale PNG (`app/src/image/render.ts`, with the layout in `app/src/image/layout.ts`). The image of a reply also shows the text of the parent post: smaller, grey, and above the reply. The app uses resvg (WebAssembly), a static instance of Archivo (`app/src/image/archivo-image.ttf`), and fflate for the PNG compression. Thus, the same texts give the same PNG bytes on every device.
 2. The app uploads the PNG and a metadata JSON to Arweave through [ArDrive Turbo](https://ardrive.io/turbo). Turbo stores files under about 100 KiB at no cost. A new ed25519 key for each session signs the ANS-104 data items (`app/src/image/arweave.ts`). The user's wallet does not sign the upload.
 3. The app waits until the gateway serves both files. Wallets read the metadata soon after the mint, and some wallets keep a missing image in their cache for a long time.
 4. `create_post` writes `uri_prefix + base64url(id)` into the post. On devnet, `uri_prefix` is `https://ardrive.net/`. This gateway serves new uploads at once. `arweave.net` serves them only after several minutes.
 
-Each upload has the tags `App-Name: foreverink`, `App-Version`, `Renderer`, `Client` (the host of the site), and `Post`. These tags are labels. Nothing proves which app made an upload.
+Each upload has the tags `App-Name: foreverink`, `App-Version`, `Renderer`, `Client` (the host of the site), and `Post`. The upload of a reply also has the tag `Parent`, and its metadata JSON has `properties.parent`. These tags are labels. Nothing proves which app made an upload.
 
-The program cannot read Arweave. Thus, it cannot check that the image shows the text. The text on Solana is always the original. Because the renderer is deterministic, anyone can draw the image again and compare. The font has no emoji and no characters outside Latin and Latin Extended. The image shows such characters as a box.
+The program cannot read Arweave. Thus, it cannot check that the image shows the text. The text on Solana is always the original. Because the renderer is deterministic, anyone can draw the image again from the on-chain texts and compare. Renderer `foreverink-image@2` added the parent text to replies. Posts without a parent look the same as with `foreverink-image@1`. The font has no emoji and no characters outside Latin and Latin Extended. The image shows such characters as a box.
 
 To change the font: run `python3 scripts/build-image-font.py` in `app/` (needs fontTools and brotli). A new font or a new layout changes the images. Then also change `RENDERER_VERSION` in `app/src/image/render.ts`.
 
@@ -93,9 +93,12 @@ The Rust unit tests check the account layouts, the Core instruction data, the PD
 npm run build
 solana program deploy target/deploy/foreverink.so --program-id target/deploy/foreverink-keypair.json -u devnet
 ANCHOR_PROVIDER_URL=https://api.devnet.solana.com ANCHOR_WALLET=~/.config/solana/id.json npm run init
+npm run idl:publish -- devnet
 ```
 
 `npm run init` creates the config and the collection. The wallet must be the upgrade authority of the program.
+
+`npm run idl:publish` writes the IDL on-chain. See [IDL](#idl).
 
 `npm run admin` changes a deployed program. The wallet must be the admin. Set `ANCHOR_PROVIDER_URL` and `ANCHOR_WALLET` as for `npm run init`:
 
@@ -119,7 +122,17 @@ The rent is a deposit. `solana program close` returns it. After a close, nobody 
 
 ### IDL
 
-The program does not store its IDL on-chain. The repository publishes it in `idl/foreverink.json`. `idl/foreverink.ts` contains the TypeScript type of the IDL for the tests and the scripts.
+The IDL is in `idl/foreverink.json`. `idl/foreverink.ts` contains the TypeScript type of the IDL for the tests and the scripts.
+
+The IDL is also on-chain, in the canonical `idl` account of the [Program Metadata program](https://gh.ali360.cloudns.ch/solana-program/program-metadata). Anchor 1.x keeps IDLs in the same place. Solana Explorer shows the IDL on the "Program IDL" tab of the program, and Codama can read it from there. The program code does not change. The IDL account is a separate account with its own rent (approximately 0.01 SOL for the compressed IDL).
+
+To write the IDL on-chain, or to update it after a change, run this command. The upgrade authority of the program must sign:
+
+```bash
+npm run idl:publish -- devnet            # Or mainnet or localnet. A second argument sets the keypair.
+```
+
+The script needs the cluster name, because the tool otherwise uses the RPC of the Solana CLI config. After the write, the script reads the IDL back and compares it with the file. `npx program-metadata close idl <program> --rpc <url>` deletes the account and returns the rent.
 
 No tool generates the IDL from the Rust code. When you change an instruction, an account, an event, or an error, change these files together:
 
@@ -127,6 +140,7 @@ No tool generates the IDL from the Rust code. When you change an instruction, an
 2. `idl/foreverink.json`. A new discriminator is the first 8 bytes of `sha256("global:<instruction_name>")`, `sha256("account:<AccountName>")`, or `sha256("event:<EventName>")`.
 3. `idl/foreverink.ts`: run `python3 scripts/idl-ts.py`. It writes the camelCase type of the IDL, the same as `anchor idl type`.
 4. The app client: run `npm run codegen` in `app/`.
+5. The on-chain IDL: after the upgrade, run `npm run idl:publish -- <cluster>` for each cluster.
 
 The end-to-end tests use the IDL to call the program. Thus, they find most differences between the IDL and the program.
 
@@ -185,6 +199,8 @@ The end-to-end tests measured the compute units on a local validator. The rent v
 | `create_post`, 500 bytes | 87,863 | 0.0024 SOL rent and 0.0015 SOL Core fee |
 | `create_post`, 500-byte reply with an image | 106,486 | 0.0026 SOL rent and 0.0015 SOL Core fee. The transaction is 1150 of 1232 bytes. |
 
+The compute units change from run to run. The test wallets are random, so the search for the bump of the post PDA takes a different number of tries, and each try costs about 1,500 CU. The check that the parent of a reply is not a reply costs about 1,100 CU.
+
 An image adds a URI of about 64 bytes to the post: about 0.00017 SOL of rent. The upload to Arweave is free.
 
 Metaplex Core adds a create fee of 0.0015 SOL to each new asset. This fee is not rent. Core keeps it in the asset account until Metaplex collects it.
@@ -194,7 +210,7 @@ Metaplex Core adds a create fee of 0.0015 SOL to each new asset. This fee is not
 - **Rate of new posts:** Core writes to the collection account at each mint, because it counts the assets in the collection. Thus, the network processes new posts one at a time through this account. The estimated limit is several hundred posts per second. If the protocol reaches this limit, divide the posts between more collections.
 - **Images:** The image depends on Arweave and on the gateway in `uri_prefix`. If the gateway goes offline, the files stay on Arweave under the same id, but the post links to that gateway. Posts from before the image upgrade have no image. Turbo can change its free size. An image above that size fails to upload, and then the post fails.
 - **Feed size:** The app reads all profiles with `getProgramAccounts`, and the last 20 posts of each profile. With many profiles, this read becomes slow. Some public RPCs also limit `getProgramAccounts`. A DAS feed or an indexer is the next step.
-- **Reply threads:** The app shows only the replies in the posts that it loaded. To show all replies to a post, a client needs an indexer. A future indexer will read the `PostCreated` events.
+- **Replies:** A reply can answer a post, but not another reply. Thus, a thread has one level. The app shows only the replies in the posts that it loaded. To show all replies to a post, a client needs an indexer. A future indexer will read the `PostCreated` events.
 
 ## Open decisions
 

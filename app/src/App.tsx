@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { address, type Address } from "@solana/kit";
 import { useConnectedWallet } from "@solana/kit-plugin-wallet/react";
 import { useClient } from "@solana/react";
@@ -12,12 +12,14 @@ import { ProfilePage } from "./components/ProfilePage";
 import { Skeleton } from "./components/Skeleton";
 import { Toast } from "./components/Toast";
 import { TopBar } from "./components/TopBar";
-import { useForeverinkData, useNow, useThread, useTransaction } from "./hooks";
+import { useForeverinkData, useNow, useStoredFlag, useThread, useTransaction } from "./hooks";
 import { acceptProfileAuthority, shortAddress, type Post, type ProfileEntry } from "./lib";
-import { goBack, useRoute } from "./route";
+import { goBack, hrefFor, postHref, useRoute, useScrollMemory } from "./route";
 
 /** A new post keeps its highlight for this time. */
 const FRESH_MS = 2400;
+/** The localStorage key of the "Show replies" choice of the feed. */
+const SHOW_REPLIES_KEY = "foreverink.showReplies";
 
 export function App() {
   const client = useClient<AppClient>();
@@ -37,6 +39,12 @@ export function App() {
   const route = useRoute();
   const now = useNow();
   const [fresh, setFresh] = useState<Address | null>(null);
+  // The feed shows only posts that are not replies, unless the user turns replies on.
+  const [showReplies, setShowReplies] = useStoredFlag(SHOW_REPLIES_KEY, false);
+  // On the feed, only the post list scrolls. The post box and the tabs stay in view.
+  const feedLayout = route.kind === "feed" || route.kind === "bag" || route.kind === "missing";
+  const list = useRef<HTMLDivElement>(null);
+  useScrollMemory(list, hrefFor(route));
 
   useEffect(() => {
     if (!fresh) return;
@@ -91,7 +99,13 @@ export function App() {
     case "bag":
     case "missing": {
       const bag = route.kind === "bag";
-      const posts = bag ? feed.filter((post) => post.owner === wallet) : feed;
+      // "Your bag" shows everything that the wallet holds, replies too.
+      const posts = bag
+        ? feed.filter((post) => post.owner === wallet)
+        : showReplies
+          ? feed
+          : feed.filter((post) => !post.parent);
+      const onlyReplies = !bag && posts.length === 0 && feed.length > 0;
       const composeHint = !wallet
         ? "Connect a wallet to post."
         : !data
@@ -101,71 +115,92 @@ export function App() {
             : "Pick a name above to post.";
       content = (
         <>
-          {pending.map((profile) => (
-            <PendingMove key={profile.address} profile={profile} tx={tx} />
-          ))}
-          {wallet && data && !mine && pending.length === 0 && (
-            <section className="setup">
-              <h2 className="setup-title">Pick a name. Then post.</h2>
-              <p className="hint">
-                Your profile keeps your name, your posts, and the royalties when someone resells
-                them.
-              </p>
-              <ProfileForm tx={tx} />
-            </section>
-          )}
-          {/* Always one box in the same place, so that a draft stays while the user connects. */}
-          <Compose
-            profile={mine}
-            blockedHint={composeHint}
-            maxBytes={maxBytes}
-            withImage={withImage}
-            replyTo={null}
-            tx={tx}
-            onPosted={setFresh}
-          />
+          <div className="feed-head">
+            <div className="column">
+              {pending.map((profile) => (
+                <PendingMove key={profile.address} profile={profile} tx={tx} />
+              ))}
+              {wallet && data && !mine && pending.length === 0 && (
+                <section className="setup">
+                  <h2 className="setup-title">Pick a name. Then post.</h2>
+                  <p className="hint">
+                    Your profile keeps your name, your posts, and the royalties when someone resells
+                    them.
+                  </p>
+                  <ProfileForm tx={tx} />
+                </section>
+              )}
+              {/* Always one box in the same place, so that a draft stays while the user connects. */}
+              <Compose
+                profile={mine}
+                blockedHint={composeHint}
+                maxBytes={maxBytes}
+                withImage={withImage}
+                replyTo={null}
+                tx={tx}
+                onPosted={(post) => {
+                  setFresh(post);
+                  // The new post is at the top of the list. Show it.
+                  list.current?.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+              />
 
-          <nav className="tabs" aria-label="Lists">
-            <a href="#/" aria-current={bag ? undefined : "page"}>
-              Everyone
-            </a>
-            {wallet && (
-              <a href="#/bag" aria-current={bag ? "page" : undefined}>
-                Your bag
-              </a>
-            )}
-            <button type="button" className="text-button" disabled={loading} onClick={reload}>
-              {loading ? "Loading…" : "Refresh"}
-            </button>
-          </nav>
+              <nav className="tabs" aria-label="Lists">
+                <a href="#/" aria-current={bag ? undefined : "page"}>
+                  Everyone
+                </a>
+                {wallet && (
+                  <a href="#/bag" aria-current={bag ? "page" : undefined}>
+                    Your bag
+                  </a>
+                )}
+                <div className="tabs-tools">
+                  {!bag && (
+                    <label className="toggle">
+                      <input
+                        type="checkbox"
+                        checked={showReplies}
+                        onChange={(event) => setShowReplies(event.target.checked)}
+                      />
+                      Show replies
+                    </label>
+                  )}
+                  <button type="button" className="text-button" disabled={loading} onClick={reload}>
+                    {loading ? "Loading…" : "Refresh"}
+                  </button>
+                </div>
+              </nav>
+            </div>
+          </div>
 
-          {error && <FeedError error={error} onRetry={reload} />}
-          {!data && !error && <Skeleton />}
-          {data && bag && !wallet && (
-            <p className="notice">Connect a wallet to see the posts that it holds.</p>
-          )}
-          {data && posts.length === 0 && (!bag || wallet) && (
-            <p className="notice">
-              {bag
-                ? "Your bag is empty. Posts that this wallet holds show up here."
-                : "Nothing on-chain yet. Write the first post."}
-            </p>
-          )}
-          {posts.length > 0 && <div className="list">{posts.map((post) => renderPost(post))}</div>}
+          <div className="feed-list" ref={list}>
+            <div className="column">
+              {error && <FeedError error={error} onRetry={reload} />}
+              {!data && !error && <Skeleton />}
+              {data && bag && !wallet && (
+                <p className="notice">Connect a wallet to see the posts that it holds.</p>
+              )}
+              {data && posts.length === 0 && (!bag || wallet) && (
+                <p className="notice">
+                  {bag
+                    ? "Your bag is empty. Posts that this wallet holds show up here."
+                    : onlyReplies
+                      ? "The newest posts are all replies. Turn on “Show replies” to see them."
+                      : "Nothing on-chain yet. Write the first post."}
+                </p>
+              )}
+              {posts.length > 0 && (
+                <div className="list">{posts.map((post) => renderPost(post))}</div>
+              )}
+            </div>
+          </div>
         </>
       );
       break;
     }
 
     case "about":
-      content = (
-        <About
-          page={route.page}
-          config={data?.config ?? null}
-          connected={wallet !== null}
-          hasProfile={!!mine}
-        />
-      );
+      content = <About page={route.page} config={data?.config ?? null} />;
       break;
 
     case "post":
@@ -177,13 +212,19 @@ export function App() {
           feed={feed}
           loaded={data !== null}
           renderPost={renderPost}
-          reply={
-            mine ? (
+          reply={(focused) =>
+            // Replies cannot have replies. The program refuses them, so do not offer the box.
+            focused.parent ? (
+              <p className="notice">
+                Replies cannot get replies. To join in, reply to{" "}
+                <a href={postHref(focused.parent)}>the original post</a>.
+              </p>
+            ) : mine ? (
               <Compose
                 profile={mine}
                 maxBytes={maxBytes}
                 withImage={withImage}
-                replyTo={route.address}
+                replyTo={focused}
                 tx={tx}
                 onPosted={setFresh}
               />
@@ -225,11 +266,11 @@ export function App() {
   }
 
   return (
-    <>
+    <div className={feedLayout ? "shell fixed" : "shell"}>
       <TopBar client={client} profile={mine} onAbout={route.kind === "about"} />
-      <main className="page">{content}</main>
+      <main className={feedLayout ? "feed" : "page"}>{content}</main>
       <Toast status={tx.status} onDismiss={tx.dismiss} />
-    </>
+    </div>
   );
 }
 
@@ -295,7 +336,8 @@ type ThreadProps = {
   feed: Post[];
   loaded: boolean;
   renderPost: (post: Post, variant?: PostVariant, showContext?: boolean) => ReactNode;
-  reply: ReactNode;
+  /** The part under the selected post: the reply box, or a note why there is none. */
+  reply: (focused: Post) => ReactNode;
 };
 
 function Thread({ focus, known, feed, loaded, renderPost, reply }: ThreadProps) {
@@ -326,7 +368,7 @@ function Thread({ focus, known, feed, loaded, renderPost, reply }: ThreadProps) 
             {thread.parents.map((post) => renderPost(post, "parent", false))}
             {renderPost(thread.focused, "focus", thread.parents.length === 0)}
           </div>
-          {reply}
+          {reply(thread.focused)}
           {replies.length > 0 && (
             <>
               <h2 className="section-title">
@@ -335,7 +377,10 @@ function Thread({ focus, known, feed, loaded, renderPost, reply }: ThreadProps) 
               <div className="list">{replies.map((post) => renderPost(post, "feed", false))}</div>
             </>
           )}
-          <p className="hint">The app finds replies among the newest posts of each author.</p>
+          {/* A reply has no replies, except old ones from before the program refused them. */}
+          {(!thread.focused.parent || replies.length > 0) && (
+            <p className="hint">The app finds replies among the newest posts of each author.</p>
+          )}
         </>
       )}
     </>

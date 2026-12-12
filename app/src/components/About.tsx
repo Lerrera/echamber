@@ -1,12 +1,11 @@
 // The about section: what foreverink is (a permanent ledger, not a social network), how the program
-// works (with small diagrams), how to try it, and the future plans.
+// works (with small diagrams), how to try it, and the plans that are in the works.
 // Each part is a separate page with its own link. A sidebar lists the pages.
 // Keep each claim true for the program as deployed. The pages name the exceptions (burns, upgrades).
 import { useEffect, useRef, type ReactNode } from "react";
 import { rpcUrl } from "../client";
 import { explorerAddressUrl } from "../explorer";
 import { FOREVERINK_PROGRAM_ADDRESS, type Config } from "../generated";
-import { shortAddress } from "../lib";
 import { ABOUT_PAGES, aboutHref, type AboutPage } from "../route";
 import { CORE_CREATE_FEE_SOL, estimatePostCost, formatCost, NETWORK, SOURCE_URL } from "../ui";
 
@@ -14,19 +13,20 @@ type AboutProps = {
   page: AboutPage;
   /** The on-chain config. Null until the first load is done. */
   config: Config | null;
-  connected: boolean;
-  hasProfile: boolean;
 };
+
+/** The public faucet that gives free devnet SOL. */
+const FAUCET_URL = "https://faucet.solana.com";
 
 /** The sidebar names of the pages. */
 const LABELS: Record<AboutPage, string> = {
   overview: "About",
   "how-it-works": "How it works",
   "try-it": "Try it",
-  future: "Future",
+  "in-the-works": "In the works",
 };
 
-export function About({ page, config, connected, hasProfile }: AboutProps) {
+export function About({ page, config }: AboutProps) {
   return (
     <div className="about">
       <AboutNav page={page} />
@@ -34,8 +34,8 @@ export function About({ page, config, connected, hasProfile }: AboutProps) {
         {page === "overview" && <Overview config={config} />}
         {page === "how-it-works" && <HowItWorks config={config} />}
         {page === "try-it" && <TryIt config={config} />}
-        {page === "future" && <Future />}
-        <End connected={connected} hasProfile={hasProfile} />
+        {page === "in-the-works" && <InTheWorks />}
+        <End />
       </article>
     </div>
   );
@@ -86,14 +86,23 @@ function Overview({ config }: { config: Config | null }) {
           an NFT in your wallet. From then on, nobody can edit it or take it down.
         </p>
       </header>
-      <h2 className="section-title">What “permanent” means</h2>
+      <h2 className="section-title">Every post is an immutable NFT</h2>
       <p className="about-copy">
-        <strong>No edits.</strong> Once a post is on-chain, its text cannot change. Not by you, not
-        by us, and not by the program itself.
+        A post is a Metaplex Core NFT. The foreverink program creates it and puts it in the wallet
+        of the author, in one transaction.
       </p>
       <p className="about-copy">
-        <strong>Only burns.</strong> Whoever holds a post can burn it, and the NFT is gone. But the
-        transaction that created it, text included, stays in the history of Solana.
+        The text is inside the NFT, on Solana, with the author and the time of the post. The program
+        locks these fields with no authority. No key can change them: not the author, not us, and
+        not the program.
+      </p>
+      <p className="about-copy">
+        Each NFT also has an image of its text, for wallets and marketplaces. This site draws the
+        image and stores it on Arweave, a network for permanent files.
+      </p>
+      <p className="about-copy">
+        The holder can keep a post, send it, sell it, or burn it. A burn deletes the NFT, but the
+        transaction that created it keeps the text in the history of Solana.
       </p>
       <p className="about-warning">
         So think before you post. Everything here is public, and every post is tied to your wallet
@@ -120,6 +129,11 @@ function Overview({ config }: { config: Config | null }) {
         new interface changes nothing on-chain, and if this site ever goes offline, the ledger is
         still there.
       </p>
+      <p className="about-copy">
+        The program also keeps its IDL on-chain. The IDL describes each instruction and account of
+        the program, so tools such as Solana Explorer can read posts and call the program without
+        this site.
+      </p>
       <div className="row about-copy-row">
         <a className="button primary" href={SOURCE_URL} target="_blank" rel="noreferrer">
           Read the code
@@ -141,6 +155,7 @@ function Overview({ config }: { config: Config | null }) {
 
 function HowItWorks({ config }: { config: Config | null }) {
   const maxLen = config?.maxPostLen ?? 500;
+  const gateway = config?.uriPrefix ? hostOf(config.uriPrefix) : null;
   const royalty = config ? formatPercent(config.royaltyBps) : null;
   const cost = estimatePostCost("x".repeat(40), false);
   return (
@@ -157,15 +172,16 @@ function HowItWorks({ config }: { config: Config | null }) {
         label="How a post gets on-chain"
         nodes={[
           { title: "You", note: "write a text" },
-          { title: "This site", note: "builds a transaction" },
+          { title: "This site", note: "draws the image and builds a transaction" },
           { title: "Your wallet", note: "signs and pays" },
           { title: "Solana", note: "runs the foreverink program" },
         ]}
       />
       <p className="about-copy">
         The program is code that lives on Solana. It keeps the rules: who can post, how long a post
-        can be, and what goes into it. The website only builds requests and shows the results. Your
-        wallet holds the key that signs each request, so nobody can post in your name.
+        can be, and what goes into it. The website draws the images, builds the requests, and shows
+        the results. Your wallet holds the key that signs each request, so nobody can post in your
+        name.
       </p>
       <p className="about-copy">When you read, the data goes back the other way:</p>
       <Flow
@@ -197,11 +213,14 @@ function HowItWorks({ config }: { config: Config | null }) {
       <h2 className="section-title">What happens when you post</h2>
       <ol className="steps about-steps">
         <Step title="You write.">
-          A post has up to {maxLen} bytes of text. A reply also names the post that it answers.
+          A post has up to {maxLen} bytes of text. A reply also names the post that it answers. That
+          post cannot be a reply itself.
         </Step>
         <Step title="The app draws the image.">
-          Wallets need a picture, so this site draws your text as a PNG and stores it on Arweave.
-          The upload is free for files this small, and your wallet does not sign it.
+          Wallets need a picture, so this site draws your text as a PNG. The picture of a reply also
+          shows the post that it answers. The site stores the PNG and a small JSON file on Arweave,
+          then waits until a gateway serves them. The upload is free for files this small, and your
+          wallet does not sign it.
         </Step>
         <Step title="Your wallet signs.">
           This site builds one transaction. Your wallet shows it to you, and you approve it and pay
@@ -209,7 +228,7 @@ function HowItWorks({ config }: { config: Config | null }) {
         </Step>
         <Step title="The program checks.">
           It makes sure that the profile is yours, that the text is not empty or too long, and that
-          a reply answers a real foreverink post.
+          a reply answers a real foreverink post that is not a reply.
         </Step>
         <Step title="Metaplex Core makes the NFT.">
           Metaplex Core is a standard for NFTs on Solana. The program asks it to create a new NFT in
@@ -243,29 +262,65 @@ function HowItWorks({ config }: { config: Config | null }) {
         server of ours behind it.
       </p>
       <p className="about-copy">
-        The image is different. It lives on Arweave, a network that stores files permanently, and
-        the post keeps a link to it. The image is only a copy of the text for wallets. The program
-        cannot read Arweave, so it cannot check that the image matches the text. The text on Solana
-        is always the original.
-      </p>
-      <p className="about-copy">
-        This site draws each image the same way on every device, with a fixed font. So anyone can
-        draw the image again from the on-chain text and compare it, byte for byte.
-      </p>
-      <p className="about-copy">
         If the holder burns a post, the NFT account goes away. But the transaction that created the
-        post holds the full text, and the history of Solana keeps that transaction.
+        post holds the full text, and the history of Solana keeps that transaction. The images of
+        its replies on Arweave also keep its text.
       </p>
 
-      <h2 className="section-title">Replies and threads</h2>
+      <h2 className="section-title">The image of a post</h2>
+      <p className="about-copy">
+        Wallets and marketplaces show an NFT as a picture. So each post also gets a picture of its
+        text:
+      </p>
+      <Flow
+        label="How the image of a post gets to wallets"
+        nodes={[
+          { title: "This site", note: "draws the text as a PNG" },
+          { title: "Arweave", note: "keeps the PNG and a JSON file" },
+          { title: "The post", note: "links to the JSON file" },
+          { title: "Wallets", note: "read the JSON and show the PNG" },
+        ]}
+      />
+      <p className="about-copy">
+        Arweave is a network that stores files permanently. This site uploads the files through
+        ArDrive Turbo, which is free for files this small. A one-time key that this site makes in
+        your browser signs the upload. Your wallet does not sign it.
+      </p>
+      <p className="about-copy">
+        Before you post, the “Image preview” button under the post box shows the exact image. The
+        upload starts only when you post. The site then waits until the gateway
+        {gateway ? <> {gateway}</> : null} serves the files, and only then asks your wallet to sign.
+      </p>
+      <p className="about-copy">
+        The program cannot read Arweave, so it cannot check that the image matches the text. The
+        text on Solana is always the original. This site draws each image the same way on every
+        device, with a fixed font. So anyone can draw the image again from the on-chain text and
+        compare it, byte for byte.
+      </p>
+      <p className="about-copy">
+        The image of a reply shows two texts: the post that it answers, small and grey at the top,
+        and the reply below it. Thus, a reply keeps its context in a wallet. Both texts are
+        on-chain, so the same check works for replies.
+      </p>
+      <p className="about-copy">
+        The link in a post names one Arweave gateway. If that gateway stops, the files are still on
+        Arweave, and any other gateway serves them under the same id.
+      </p>
+
+      <h2 className="section-title">Replies</h2>
       <p className="about-copy">
         A reply is a normal post with one more field: <em>parent</em>, the address of the post that
-        it answers. A reply can answer another reply, so a thread is a chain of parents.
+        it answers. Only a post that is not a reply can get replies. So a thread has one level: a
+        post and the replies to it.
       </p>
       <Thread />
       <p className="about-copy">
-        The program checks only that the parent is a foreverink post. Anyone can reply to any post,
-        and the author of a post cannot remove the replies to it.
+        Long chains of replies lose their context. With one level, each reply sits right under the
+        post that it answers, and its image shows that post.
+      </p>
+      <p className="about-copy">
+        The program checks that the parent is a foreverink post and that the parent is not a reply.
+        Anyone can reply to any post, and the author of a post cannot remove the replies to it.
       </p>
 
       <h2 className="section-title">Where the money goes</h2>
@@ -336,6 +391,10 @@ function HowItWorks({ config }: { config: Config | null }) {
       <h2 className="section-title">Who controls what</h2>
       <dl className="ledger">
         <Row term="The text of a post">Nobody.</Row>
+        <Row term="The image of a post">
+          Nobody today. Arweave keeps the files, and the program has no instruction to change the
+          link.
+        </Row>
         <Row term="A post">Its holder. The holder can keep it, send it, sell it, or burn it.</Row>
         <Row term="A profile">
           Its wallet. The wallet can change the name and the bio, move the profile, and withdraw the
@@ -348,7 +407,7 @@ function HowItWorks({ config }: { config: Config | null }) {
         </Row>
         <Row term="The program">
           The upgrade key. Today one key can replace the program code.{" "}
-          <a className="text-link" href={aboutHref("future")}>
+          <a className="text-link" href={aboutHref("in-the-works")}>
             The plan is to lock it.
           </a>
         </Row>
@@ -370,12 +429,28 @@ function TryIt({ config }: { config: Config | null }) {
         <Step title="Connect a wallet.">
           Your Solana wallet is your account. There is no email and no password.
         </Step>
+        {NETWORK === "devnet" && (
+          <Step title="Get devnet SOL.">
+            foreverink runs on devnet for now, so your profile and your posts cost devnet SOL, not
+            real SOL. Switch your wallet to devnet. Most wallets have this in the developer or
+            network settings. Then paste your wallet address into the{" "}
+            <a className="text-link" href={FAUCET_URL} target="_blank" rel="noreferrer">
+              Solana faucet
+            </a>{" "}
+            and ask for SOL. Devnet SOL is free and has no value.
+          </Step>
+        )}
         <Step title="Pick a name.">
           The app creates a profile for your wallet. You can change your name and bio at any time,
           but never a post.
         </Step>
+        <Step title="Write.">
+          You have up to {config?.maxPostLen ?? 500} bytes. Click “Image preview” to see the picture
+          that wallets will show for your post.
+        </Step>
         <Step title="Post.">
-          You have up to {config?.maxPostLen ?? 500} bytes.
+          The app stores the image on Arweave for free. Then your wallet asks you to approve one
+          transaction.
           {cost !== null && (
             <>
               {" "}
@@ -396,36 +471,186 @@ function TryIt({ config }: { config: Config | null }) {
   );
 }
 
-function Future() {
+function InTheWorks() {
   return (
     <>
-      <PageTitle>Future</PageTitle>
+      <PageTitle>In the works</PageTitle>
+      <p className="about-copy">
+        This page is our list of what comes next, and why. Read it as working notes, not as
+        promises. Each idea is here as it stands today, with the open questions left in. Details can
+        change before anything ships, the numbers included.
+      </p>
+
       <Plan title="Paid likes">
-        A like will be a small SOL payment, and you can like a post as many times as you want. The
-        payment is split between the author, whoever holds the post now, and the protocol. The price
-        and the split are not final yet. Likes arrive with a program upgrade.
+        <p>
+          Likes were part of the first design of foreverink. We took them out of v1 to keep the
+          first program small and cheap to deploy, and to get the base right first: posts, replies,
+          profiles, and royalties. The config account of the program already keeps 64 empty bytes
+          for the like settings. So likes can come back with a program upgrade, and nothing that
+          exists has to move.
+        </p>
+        <p>
+          The idea itself is simple. A like is a small payment in SOL, and you can like the same
+          post as many times as you want. That makes a like closer to a tip than to a vote. There is
+          no free like, for the same reason that there is no free post: when it costs something, it
+          means something. And if somebody writes a bot that likes posts all day, the bot pays the
+          authors.
+        </p>
+        <p>
+          The payment splits three ways: the author, whoever holds the post at that moment, and the
+          protocol. The author part most likely goes to the author profile, the same place as the
+          royalties, so it follows the author to a new wallet. The holder part is what makes a post
+          worth owning. If you buy a post that people keep liking, the likes pay you, and the author
+          still gets a share, the same way the royalty works after a sale. The protocol part goes to
+          a treasury that pays for the work on foreverink, such as development and the costs of an
+          indexer. Who controls that treasury is still open.
+        </p>
+        <p>
+          The price of one like is open too: one fixed price, or a minimum with any amount above it.
+          So is the exact split. The first draft gave 10% to the protocol and split the rest between
+          the author and the holder. None of these numbers are final.
+        </p>
+        <p>
+          Where the like count lives is a real question. The locked fields of a post cannot change,
+          so the count cannot go inside the post. It can go in a small extra account for each post,
+          which costs rent the first time someone likes the post. Or it can live only in the
+          transaction logs, where an indexer adds it up. That costs nothing on-chain, but it needs
+          the indexer.
+        </p>
+        <p>
+          And an author can like their own post. If the author still holds the post, everything but
+          the protocol part comes back to them, so it is a cheap way to look popular. A rule against
+          it in the program would not help much, because anyone can like from a second wallet. Apps
+          can still show who liked what.
+        </p>
+        <p>
+          Likes need a program upgrade, so they have to land before the program is locked (see “A
+          locked program” below).
+        </p>
       </Plan>
-      <Plan title="Full threads and a faster feed">
-        Today the app builds the feed straight from an RPC: it finds every profile and loads its 20
-        newest posts. That needs no server, but it gets slow as the ledger grows, and a reply only
-        shows up if it is among those recent posts. An open indexer will read every new post from
-        the chain, so complete threads and a fast feed become possible. The indexer is only a cache.
-        Anyone can rebuild it from the chain.
+
+      <Plan title="All replies and a faster feed">
+        <p>
+          Right now this site has no server at all. To build the feed, it asks an RPC node for every
+          foreverink profile, works out the addresses of the 20 newest posts of each profile, loads
+          them all, and sorts them by time. That works, and it means that you do not have to trust
+          us for the feed. But it does not scale. The first request gets slower with every new
+          profile, and some public RPC nodes limit it or refuse it. The feed also stops at 20 posts
+          for each author and 100 posts in total, so older posts drop out of it. They are still on
+          the chain, and the page of each author shows more of them.
+        </p>
+        <p>
+          Replies have the same problem in a different form. A reply points to its parent, but a
+          post does not know its replies. So to find every reply to a post, you have to look at
+          every post. Today the site shows only the replies that happen to be among the posts it
+          already loaded, so a post can show fewer replies than it has.
+        </p>
+        <p>
+          The plan is an open indexer: a small service that reads each new post from the chain as it
+          lands and keeps it in a database. The program logs a PostCreated event for every post, so
+          the indexer does not have to guess. With that, the site can load all replies to a post in
+          one request, page back through the whole history of the feed, and stay fast no matter how
+          many profiles there are.
+        </p>
+        <p>
+          An indexer is a server, and that goes against how the rest of foreverink works, so we want
+          to be careful with it. It is only a cache. It holds nothing that is not already on Solana,
+          so anyone can run their own and rebuild it from the chain, and its code will be open like
+          the rest. The site can check what the indexer returns against the chain, at least for the
+          posts you open. What a check cannot catch is a post that the indexer leaves out. That is
+          one more reason to keep the direct mode that the site uses today. If the indexer goes
+          down, or you do not trust it, the site reads the chain itself, as it does now.
+        </p>
+        <p>
+          There is also a shortcut for the feed. Some RPC providers run the DAS API, which already
+          indexes Metaplex NFTs and can list every post in the collection by time. That gives a
+          faster feed with no server of ours, but it depends on those providers, and it cannot ask
+          for the replies to one post. It may come first, as a step before the indexer.
+        </p>
       </Plan>
+
       <Plan title="Image checks">
-        The program cannot check that the image of a post matches its text. Any app can upload a
-        different picture. This site will draw the image of each post again from the on-chain text,
-        compare it with the image on Arweave, and mark the posts that do not match.
+        <p>
+          The text of a post is on Solana, and the program locks it. The image is different. It is a
+          PNG on Arweave that this site draws and uploads before the post, and the post only keeps a
+          link to it. The program cannot read Arweave, so it takes that link on trust. Any app that
+          talks to the program can upload any picture and attach it to any text. So a post can say
+          one thing on-chain and show something else in a wallet.
+        </p>
+        <p>
+          Our renderer is deterministic: the same text always gives the same PNG, byte for byte, on
+          any device. That makes the check simple, at least on paper. The site takes the text from
+          the chain, draws the image again, downloads the image that the post links to, and compares
+          the two. It does the same with the JSON file next to the image, which repeats the name and
+          the text of the post. If anything differs, the site marks the post, so you know that the
+          wallet picture is not a true copy of the text.
+        </p>
+        <p>
+          There are a few catches. Drawing an image is real work for a browser, so the site probably
+          cannot check every post in the feed at once. More likely, it checks a post when you open
+          it, and remembers the result. The renderer also has versions. If we change the look one
+          day, old posts keep their old images, so the site has to keep every old version of the
+          renderer to check them.
+        </p>
+        <p>
+          Then there are other apps. An app can draw its own images in its own style, on purpose,
+          and those images never match ours. That is not an attack. So the mark has to tell the
+          cases apart: “drawn by a renderer that we do not know” is not the same as “claims to be
+          our renderer, but the image is different”. Each upload names its renderer in its tags, but
+          a tag is only a label, and anyone can write any label. The bytes are the only proof.
+        </p>
       </Plan>
+
       <Plan title="A locked program">
-        Today one key can upgrade the foreverink program. The plan is to move that key to a
-        multisig, so that no single person can push an upgrade. When the program is stable, the
-        upgrade key goes away for good. From then on, nobody can change the rules.
+        <p>
+          Today one key, held by the person who deployed foreverink, can replace the code of the
+          program. Old posts are safe from that key in one important way: their text and the other
+          locked fields sit in Metaplex Core with no authority, and no upgrade can change them. But
+          an upgrade could do a lot else. It could change the rules for new posts, or add an
+          instruction that changes the name or the image link of old posts, which the program cannot
+          do today. Until the key is gone, you have to trust whoever holds it.
+        </p>
+        <p>
+          The plan has two steps. First, the key moves to a multisig, most likely Squads. Then an
+          upgrade needs the approval of several people, each with their own key, so no single person
+          can push one through, and no single stolen key is enough. Second, when the program is done
+          and has run for a while without surprises, the upgrade key goes away for good. Solana
+          supports this directly. After that, nobody can change the program, not even us.
+        </p>
+        <p>
+          The lock cannot be undone, so it should not happen in a rush. After it, nobody can fix a
+          bug in place. The only way out would be a new program at a new address, with the old posts
+          left on the old one. Everything that needs an upgrade, such as paid likes, has to land
+          first. There is no date for the lock yet.
+        </p>
+        <p>
+          The upgrade key is also not the only key. A separate admin key changes the settings for
+          new posts: the royalty (up to 10%), the length limit (up to 500 bytes), the Arweave
+          gateway, and the name and the image of the collection. The lock does not touch the admin
+          key. What happens to it is still open. It can move to the same multisig, or the program
+          can get a way to give the role up for good before the lock. Today a new admin has to sign
+          to accept the role, so there is no clean way to give it up.
+        </p>
       </Plan>
+
       {NETWORK !== "mainnet" && (
         <Plan title="Mainnet">
-          foreverink runs on {NETWORK} now. That is a test network that can be reset, so treat its
-          posts as test posts. The permanent ledger starts with the launch on mainnet.
+          <p>
+            foreverink runs on {NETWORK} right now. That is a test network. Its SOL is free, and it
+            can be reset, so treat everything on it as a test. The permanent ledger starts with the
+            launch on mainnet.
+          </p>
+          <p>
+            Nothing carries over. The profiles and posts on {NETWORK} stay there, and mainnet starts
+            empty. Your first post on mainnet is a new post, with a new time.
+          </p>
+          <p>
+            A few things have to be settled before the launch. The program needs a careful security
+            review. The feed needs to work with mainnet RPC nodes, which often limit the large request
+            that the site makes today, so the indexer or the DAS feed probably comes first. And the settings,
+            such as the royalty, need their final values. The costs on this site already use mainnet rent,
+            so the price of a post should stay about the same.
+          </p>
         </Plan>
       )}
     </>
@@ -445,8 +670,43 @@ function CheckIt({ config }: { config: Config | null }) {
         <Row term="Program">
           <AddressLink address={FOREVERINK_PROGRAM_ADDRESS} />
         </Row>
+        <Row term="IDL">
+          {NETWORK !== "localnet" && (
+            <>
+              <a
+                className="text-link"
+                href={explorerAddressUrl(FOREVERINK_PROGRAM_ADDRESS, "idl")}
+                target="_blank"
+                rel="noreferrer"
+              >
+                On-chain
+              </a>
+              , in the Program Metadata program. Also{" "}
+            </>
+          )}
+          <a
+            className="text-link"
+            href={`${SOURCE_URL}/blob/main/idl/foreverink.json`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            idl/foreverink.json
+          </a>
+          {NETWORK !== "localnet" && " in the repository."}
+        </Row>
         <Row term="Post collection">
           {config ? <AddressLink address={config.collection} /> : <Loading />}
+        </Row>
+        <Row term="Image storage">
+          {config ? (
+            config.uriPrefix ? (
+              <>Arweave, through {hostOf(config.uriPrefix)}</>
+            ) : (
+              "None"
+            )
+          ) : (
+            <Loading />
+          )}
         </Row>
         <Row term="Network">{NETWORK}</Row>
         <Row term="RPC">{hostOf(rpcUrl)}</Row>
@@ -455,17 +715,14 @@ function CheckIt({ config }: { config: Config | null }) {
   );
 }
 
-function End({ connected, hasProfile }: { connected: boolean; hasProfile: boolean }) {
+function End() {
   return (
     <footer className="about-end">
-      <p className="about-end-title">
-        {hasProfile ? "Say something permanent." : "Read first. Then post."}
-      </p>
+      <p className="about-end-title">Say something permanent.</p>
       <div className="row">
         <a className="button primary" href="#/">
-          {hasProfile ? "Write a post" : "Go to the feed"}
+          Write a post
         </a>
-        {!connected && <span className="hint">Connect a wallet in the top bar to post.</span>}
       </div>
     </footer>
   );
@@ -512,7 +769,7 @@ function PostAnatomy({ royalty }: { royalty: string | null }) {
           </div>
           <div className="anatomy-row">
             <dt>uri</dt>
-            <dd>A link to the image of the text, on Arweave</dd>
+            <dd>A link to a JSON file on Arweave, with the image of the text</dd>
           </div>
         </dl>
         <p className="anatomy-group">Locked forever</p>
@@ -536,11 +793,14 @@ function PostAnatomy({ royalty }: { royalty: string | null }) {
   );
 }
 
-/** A small thread: a post, two replies to it, and a reply to a reply. */
+/** A small thread: a post and two replies to it. The program refuses a reply to a reply. */
 function Thread() {
   return (
     <figure className="diagram">
-      <ul className="thread" aria-label="A thread: each reply points to its parent">
+      <ul
+        className="thread"
+        aria-label="A thread: two replies point to post A. A reply to reply B is refused."
+      >
         <li>
           <span className="thread-post">Post A</span>
           <ul>
@@ -550,15 +810,15 @@ function Thread() {
               </span>
               <ul>
                 <li>
-                  <span className="thread-post">
-                    Reply C <em>parent: B</em>
+                  <span className="thread-post refused">
+                    Reply to B <em>refused</em>
                   </span>
                 </li>
               </ul>
             </li>
             <li>
               <span className="thread-post">
-                Reply D <em>parent: A</em>
+                Reply C <em>parent: A</em>
               </span>
             </li>
           </ul>
@@ -606,11 +866,12 @@ function PageTitle({ children }: { children: ReactNode }) {
   return <h1 className="about-page-title">{children}</h1>;
 }
 
+/** One plan on the "In the works" page: a title, then one or more paragraphs. */
 function Plan({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="plan">
       <h2 className="plan-title">{title}</h2>
-      <p>{children}</p>
+      {children}
     </section>
   );
 }
@@ -634,16 +895,16 @@ function Row({ term, children }: { term: string; children: ReactNode }) {
   );
 }
 
+/** The full address, so that the reader can compare it with other sources. */
 function AddressLink({ address }: { address: string }) {
   return (
     <a
-      className="text-link"
+      className="text-link address"
       href={explorerAddressUrl(address)}
       target="_blank"
       rel="noreferrer"
-      title={address}
     >
-      {shortAddress(address)}
+      {address}
     </a>
   );
 }

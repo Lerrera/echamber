@@ -11,6 +11,7 @@ import {
 import { assert } from "chai";
 import { createUmi } from "@metaplex-foundation/umi-bundle-defaults";
 import {
+  addPlugin,
   burn,
   fetchAsset,
   fetchCollection,
@@ -337,6 +338,27 @@ describe("foreverink", () => {
     assert.equal(attr(asset, "parent"), parent.toBase58());
 
     await expectFail(createPost(bob, bobProfile, "bad parent", bob.publicKey), "InvalidParent");
+    await expectFail(createPost(alice, aliceProfile, "reply to a reply", post), "ReplyToReply");
+  });
+
+  it("reads the parent correctly when its holder added a plugin", async () => {
+    // An owner can add plugins to a post. Core then stores more records in the plugin registry.
+    // The "Address" authority adds 32 bytes to a record, so it moves the records after it.
+    const addDelegate = async (holder: Keypair, post: PublicKey) => {
+      const umi = umiFor(holder);
+      await addPlugin(umi, {
+        asset: umiPk(post.toBase58()),
+        collection: umiPk(collectionPda.toBase58()),
+        plugin: { type: "TransferDelegate", authority: { type: "Address", address: umiPk(carol.publicKey.toBase58()) } },
+      }).sendAndConfirm(umi);
+    };
+    const { post } = await createPost(alice, aliceProfile, "a post with a delegate");
+    await addDelegate(alice, post);
+    const { post: reply } = await createPost(bob, bobProfile, "a reply to it", post);
+    await addDelegate(bob, reply);
+    const asset = await fetchAsset(readUmi, reply.toBase58());
+    assert.ok(asset.transferDelegate, "the reply has the delegate");
+    await expectFail(createPost(alice, aliceProfile, "a reply to the reply", reply), "ReplyToReply");
   });
 
   // ---------------------------------------------------------------- transfers
