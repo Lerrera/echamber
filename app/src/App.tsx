@@ -14,7 +14,7 @@ import { Toast } from "./components/Toast";
 import { TopBar } from "./components/TopBar";
 import { useForeverinkData, useNow, useThread, useTransaction } from "./hooks";
 import { acceptProfileAuthority, shortAddress, type Post, type ProfileEntry } from "./lib";
-import { goBack, hrefFor, useRoute, useScrollMemory } from "./route";
+import { goBack, hrefFor, postHref, useRoute, useScrollMemory } from "./route";
 
 /** A new post keeps its highlight for this time. */
 const FRESH_MS = 2400;
@@ -188,13 +188,19 @@ export function App() {
           feed={feed}
           loaded={data !== null}
           renderPost={renderPost}
-          reply={
-            mine ? (
+          reply={(focused) =>
+            // Replies cannot have replies. The program refuses them, so do not offer the box.
+            focused.parent ? (
+              <p className="notice">
+                Replies cannot get replies. To join in, reply to{" "}
+                <a href={postHref(focused.parent)}>the original post</a>.
+              </p>
+            ) : mine ? (
               <Compose
                 profile={mine}
                 maxBytes={maxBytes}
                 withImage={withImage}
-                replyTo={route.address}
+                replyTo={focused}
                 tx={tx}
                 onPosted={setFresh}
               />
@@ -306,7 +312,8 @@ type ThreadProps = {
   feed: Post[];
   loaded: boolean;
   renderPost: (post: Post, variant?: PostVariant, showContext?: boolean) => ReactNode;
-  reply: ReactNode;
+  /** The part under the selected post: the reply box, or a note why there is none. */
+  reply: (focused: Post) => ReactNode;
 };
 
 function Thread({ focus, known, feed, loaded, renderPost, reply }: ThreadProps) {
@@ -337,7 +344,7 @@ function Thread({ focus, known, feed, loaded, renderPost, reply }: ThreadProps) 
             {thread.parents.map((post) => renderPost(post, "parent", false))}
             {renderPost(thread.focused, "focus", thread.parents.length === 0)}
           </div>
-          {reply}
+          {reply(thread.focused)}
           {replies.length > 0 && (
             <>
               <h2 className="section-title">
@@ -346,7 +353,10 @@ function Thread({ focus, known, feed, loaded, renderPost, reply }: ThreadProps) 
               <div className="list">{replies.map((post) => renderPost(post, "feed", false))}</div>
             </>
           )}
-          <p className="hint">The app finds replies among the newest posts of each author.</p>
+          {/* A reply has no replies, except old ones from before the program refused them. */}
+          {(!thread.focused.parent || replies.length > 0) && (
+            <p className="hint">The app finds replies among the newest posts of each author.</p>
+          )}
         </>
       )}
     </>

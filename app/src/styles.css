@@ -1345,6 +1345,19 @@ a.tag:hover {
   color: var(--muted);
 }
 
+/* A reply to a reply: the program refuses it. */
+.thread-post.refused {
+  border-style: dashed;
+  border-color: var(--danger);
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.thread-post.refused em {
+  color: var(--danger);
+  text-decoration: none;
+}
+
 /* A bar in parts. A 2px white gap separates the parts. Labels sit under the bar. */
 .split-bar {
   display: flex;

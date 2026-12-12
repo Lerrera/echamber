@@ -23,6 +23,7 @@ pub enum ForeverinkError {
     NothingToWithdraw,
     MathOverflow,
     NoUriPrefix,
+    ReplyToReply,
 }
 
 impl ForeverinkError {
@@ -42,6 +43,7 @@ impl ForeverinkError {
             Self::NothingToWithdraw => "NothingToWithdraw",
             Self::MathOverflow => "MathOverflow",
             Self::NoUriPrefix => "NoUriPrefix",
+            Self::ReplyToReply => "ReplyToReply",
         }
     }
 
@@ -61,6 +63,7 @@ impl ForeverinkError {
             Self::NothingToWithdraw => "Nothing to withdraw",
             Self::MathOverflow => "Arithmetic overflow",
             Self::NoUriPrefix => "Post images are off: the URI prefix is empty",
+            Self::ReplyToReply => "Parent is a reply: replies cannot have replies",
         }
     }
 
@@ -100,5 +103,6 @@ mod tests {
                 .to_vec()
         );
         assert_eq!(ForeverinkError::MathOverflow as u32, 6012);
+        assert_eq!(ForeverinkError::ReplyToReply as u32, 6014);
     }
 }

@@ -1,6 +1,7 @@
 // Draws the image of a post: the text in black on white, in Archivo, with the name below.
-// The drawing is deterministic. The same text, renderer version, and font give the same PNG,
-// byte for byte, on every device. Thus, anyone can draw the image again from the on-chain text
+// A reply also shows the text of its parent post. The layout is in layout.ts.
+// The drawing is deterministic. The same texts, renderer version, and font give the same PNG,
+// byte for byte, on every device. Thus, anyone can draw the image again from the on-chain texts
 // and compare it with the image on Arweave.
 //
 // The PNG is grayscale and compressed with fflate, a deflate written in JavaScript. Thus, the
@@ -12,82 +13,13 @@ import { initWasm, Resvg } from "@resvg/resvg-wasm";
 import { zlibSync } from "fflate";
 import wasmUrl from "@resvg/resvg-wasm/index_bg.wasm?url";
 import fontUrl from "./archivo-image.ttf?url";
-import widthTable from "./widths.json";
+import { FONT_FAMILY, postImageSvg } from "./layout";
 
-export const RENDERER_VERSION = "foreverink-image@1";
-
-const SIZE = 1000;
-const PADDING = 80;
-const LINE_HEIGHT = 1.12;
-const FONT_FAMILY = "Archivo Image";
-/** The width of a character that is not in the width table, in thousandths of the font size. */
-const UNKNOWN_WIDTH = 700;
-/** The text sizes, from loud to quiet. A long text takes the first size where all lines fit. */
-const FONT_SIZES = [120, 96, 76, 60, 48, 40, 34, 29, 25, 22];
-
-const widths = widthTable as Record<string, number>;
-const textWidth = (text: string, size: number) =>
-  ([...text].reduce((sum, char) => sum + (widths[char.codePointAt(0)!] ?? UNKNOWN_WIDTH), 0) *
-    size) /
-  1000;
-
-/** Breaks text into lines that fit `maxWidth`. A word that is too long breaks between characters. */
-function wrap(text: string, size: number, maxWidth: number): string[] {
-  const lines: string[] = [];
-  for (const paragraph of text.split("\n")) {
-    let line = "";
-    for (const word of paragraph.split(/[ \t]+/).filter(Boolean)) {
-      const candidate = line ? `${line} ${word}` : word;
-      if (textWidth(candidate, size) <= maxWidth) {
-        line = candidate;
-        continue;
-      }
-      if (line) lines.push(line);
-      line = "";
-      for (const char of word) {
-        if (line && textWidth(line + char, size) > maxWidth) {
-          lines.push(line);
-          line = "";
-        }
-        line += char;
-      }
-    }
-    lines.push(line);
-  }
-  return lines;
-}
-
-const escapeXml = (text: string) =>
-  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-
-/** Returns the SVG of the post image. The output depends only on the text. */
-export function postImageSvg(text: string): string {
-  const content = text.trim().replace(/\r\n?/g, "\n");
-  const footer = 56;
-  const maxWidth = SIZE - 2 * PADDING;
-  const maxHeight = SIZE - 2 * PADDING - footer;
-  let size = FONT_SIZES[FONT_SIZES.length - 1];
-  let lines: string[] = [];
-  for (const candidate of FONT_SIZES) {
-    lines = wrap(content, candidate, maxWidth);
-    size = candidate;
-    if (lines.length * candidate * LINE_HEIGHT <= maxHeight) break;
-  }
-  const lineHeight = Math.round(size * LINE_HEIGHT);
-  const tspans = lines
-    .map(
-      (line, i) =>
-        `<tspan x="${PADDING}" y="${PADDING + size + i * lineHeight}">${escapeXml(line)}</tspan>`,
-    )
-    .join("");
-  return (
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}">` +
-    `<rect width="${SIZE}" height="${SIZE}" fill="#fff"/>` +
-    `<text font-family="${FONT_FAMILY}" font-size="${size}" fill="#000" xml:space="preserve">${tspans}</text>` +
-    `<text x="${PADDING}" y="${SIZE - PADDING}" font-family="${FONT_FAMILY}" font-size="30" fill="#696c73">foreverink</text>` +
-    `</svg>`
-  );
-}
+/**
+ * The version of the look. Version 2 adds the parent text above the text of a reply.
+ * A post without a parent looks the same as in version 1, byte for byte.
+ */
+export const RENDERER_VERSION = "foreverink-image@2";
 
 let ready: Promise<Uint8Array> | null = null;
 
@@ -106,10 +38,13 @@ function loadRenderer(): Promise<Uint8Array> {
   return ready;
 }
 
-/** Draws the PNG of a post. */
-export async function renderPostImage(text: string): Promise<Uint8Array> {
+/** Draws the PNG of a post. Give `parent`, the text of the parent post, for a reply. */
+export async function renderPostImage(
+  text: string,
+  parent: string | null = null,
+): Promise<Uint8Array> {
   const font = await loadRenderer();
-  const resvg = new Resvg(postImageSvg(text), {
+  const resvg = new Resvg(postImageSvg(text, parent), {
     font: { fontBuffers: [font], defaultFontFamily: FONT_FAMILY, sansSerifFamily: FONT_FAMILY },
     fitTo: { mode: "original" },
   });

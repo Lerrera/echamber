@@ -213,12 +213,14 @@ function HowItWorks({ config }: { config: Config | null }) {
       <h2 className="section-title">What happens when you post</h2>
       <ol className="steps about-steps">
         <Step title="You write.">
-          A post has up to {maxLen} bytes of text. A reply also names the post that it answers.
+          A post has up to {maxLen} bytes of text. A reply also names the post that it answers. That
+          post cannot be a reply itself.
         </Step>
         <Step title="The app draws the image.">
-          Wallets need a picture, so this site draws your text as a PNG. It stores the PNG and a
-          small JSON file on Arweave, then waits until a gateway serves them. The upload is free for
-          files this small, and your wallet does not sign it.
+          Wallets need a picture, so this site draws your text as a PNG. The picture of a reply also
+          shows the post that it answers. The site stores the PNG and a small JSON file on Arweave,
+          then waits until a gateway serves them. The upload is free for files this small, and your
+          wallet does not sign it.
         </Step>
         <Step title="Your wallet signs.">
           This site builds one transaction. Your wallet shows it to you, and you approve it and pay
@@ -226,7 +228,7 @@ function HowItWorks({ config }: { config: Config | null }) {
         </Step>
         <Step title="The program checks.">
           It makes sure that the profile is yours, that the text is not empty or too long, and that
-          a reply answers a real foreverink post.
+          a reply answers a real foreverink post that is not a reply.
         </Step>
         <Step title="Metaplex Core makes the NFT.">
           Metaplex Core is a standard for NFTs on Solana. The program asks it to create a new NFT in
@@ -261,7 +263,8 @@ function HowItWorks({ config }: { config: Config | null }) {
       </p>
       <p className="about-copy">
         If the holder burns a post, the NFT account goes away. But the transaction that created the
-        post holds the full text, and the history of Solana keeps that transaction.
+        post holds the full text, and the history of Solana keeps that transaction. The images of
+        its replies on Arweave also keep its text.
       </p>
 
       <h2 className="section-title">The image of a post</h2>
@@ -295,19 +298,29 @@ function HowItWorks({ config }: { config: Config | null }) {
         compare it, byte for byte.
       </p>
       <p className="about-copy">
+        The image of a reply shows two texts: the post that it answers, small and grey at the top,
+        and the reply below it. Thus, a reply keeps its context in a wallet. Both texts are
+        on-chain, so the same check works for replies.
+      </p>
+      <p className="about-copy">
         The link in a post names one Arweave gateway. If that gateway stops, the files are still on
         Arweave, and any other gateway serves them under the same id.
       </p>
 
-      <h2 className="section-title">Replies and threads</h2>
+      <h2 className="section-title">Replies</h2>
       <p className="about-copy">
         A reply is a normal post with one more field: <em>parent</em>, the address of the post that
-        it answers. A reply can answer another reply, so a thread is a chain of parents.
+        it answers. Only a post that is not a reply can get replies. So a thread has one level: a
+        post and the replies to it.
       </p>
       <Thread />
       <p className="about-copy">
-        The program checks only that the parent is a foreverink post. Anyone can reply to any post,
-        and the author of a post cannot remove the replies to it.
+        Long chains of replies lose their context. With one level, each reply sits right under the
+        post that it answers, and its image shows that post.
+      </p>
+      <p className="about-copy">
+        The program checks that the parent is a foreverink post and that the parent is not a reply.
+        Anyone can reply to any post, and the author of a post cannot remove the replies to it.
       </p>
 
       <h2 className="section-title">Where the money goes</h2>
@@ -516,7 +529,7 @@ function InTheWorks() {
         </p>
       </Plan>
 
-      <Plan title="Full threads and a faster feed">
+      <Plan title="All replies and a faster feed">
         <p>
           Right now this site has no server at all. To build the feed, it asks an RPC node for every
           foreverink profile, works out the addresses of the 20 newest posts of each profile, loads
@@ -527,17 +540,17 @@ function InTheWorks() {
           the chain, and the page of each author shows more of them.
         </p>
         <p>
-          Threads have the same problem in a different form. A reply points to its parent, but a
+          Replies have the same problem in a different form. A reply points to its parent, but a
           post does not know its replies. So to find every reply to a post, you have to look at
           every post. Today the site shows only the replies that happen to be among the posts it
-          already loaded, so a thread can look shorter than it is.
+          already loaded, so a post can show fewer replies than it has.
         </p>
         <p>
           The plan is an open indexer: a small service that reads each new post from the chain as it
           lands and keeps it in a database. The program logs a PostCreated event for every post, so
-          the indexer does not have to guess. With that, the site can load a full thread in one
-          request, page back through the whole history of the feed, and stay fast no matter how many
-          profiles there are.
+          the indexer does not have to guess. With that, the site can load all replies to a post in
+          one request, page back through the whole history of the feed, and stay fast no matter how
+          many profiles there are.
         </p>
         <p>
           An indexer is a server, and that goes against how the rest of foreverink works, so we want
@@ -780,11 +793,14 @@ function PostAnatomy({ royalty }: { royalty: string | null }) {
   );
 }
 
-/** A small thread: a post, two replies to it, and a reply to a reply. */
+/** A small thread: a post and two replies to it. The program refuses a reply to a reply. */
 function Thread() {
   return (
     <figure className="diagram">
-      <ul className="thread" aria-label="A thread: each reply points to its parent">
+      <ul
+        className="thread"
+        aria-label="A thread: two replies point to post A. A reply to reply B is refused."
+      >
         <li>
           <span className="thread-post">Post A</span>
           <ul>
@@ -794,15 +810,15 @@ function Thread() {
               </span>
               <ul>
                 <li>
-                  <span className="thread-post">
-                    Reply C <em>parent: B</em>
+                  <span className="thread-post refused">
+                    Reply to B <em>refused</em>
                   </span>
                 </li>
               </ul>
             </li>
             <li>
               <span className="thread-post">
-                Reply D <em>parent: A</em>
+                Reply C <em>parent: A</em>
               </span>
             </li>
           </ul>

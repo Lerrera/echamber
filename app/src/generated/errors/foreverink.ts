@@ -43,6 +43,8 @@ export const FOREVERINK_ERROR__NOTHING_TO_WITHDRAW = 0x177b; // 6011
 export const FOREVERINK_ERROR__MATH_OVERFLOW = 0x177c; // 6012
 /** NoUriPrefix: Post images are off: the URI prefix is empty */
 export const FOREVERINK_ERROR__NO_URI_PREFIX = 0x177d; // 6013
+/** ReplyToReply: Parent is a reply: replies cannot have replies */
+export const FOREVERINK_ERROR__REPLY_TO_REPLY = 0x177e; // 6014
 
 export type ForeverinkError =
   | typeof FOREVERINK_ERROR__BIO_TOO_LONG
@@ -57,6 +59,7 @@ export type ForeverinkError =
   | typeof FOREVERINK_ERROR__NOTHING_TO_WITHDRAW
   | typeof FOREVERINK_ERROR__NO_URI_PREFIX
   | typeof FOREVERINK_ERROR__POST_TOO_LONG
+  | typeof FOREVERINK_ERROR__REPLY_TO_REPLY
   | typeof FOREVERINK_ERROR__UNAUTHORIZED
   | typeof FOREVERINK_ERROR__URI_PREFIX_TOO_LONG;
 
@@ -75,6 +78,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [FOREVERINK_ERROR__NOTHING_TO_WITHDRAW]: `Nothing to withdraw`,
     [FOREVERINK_ERROR__NO_URI_PREFIX]: `Post images are off: the URI prefix is empty`,
     [FOREVERINK_ERROR__POST_TOO_LONG]: `Post text is too long`,
+    [FOREVERINK_ERROR__REPLY_TO_REPLY]: `Parent is a reply: replies cannot have replies`,
     [FOREVERINK_ERROR__UNAUTHORIZED]: `Signer is not allowed to perform this action`,
     [FOREVERINK_ERROR__URI_PREFIX_TOO_LONG]: `URI prefix is too long`,
   };

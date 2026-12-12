@@ -15,6 +15,9 @@ use crate::mpl_core::{self, AttributeValue, CreateV2Accounts};
 use crate::state::*;
 use crate::ID;
 
+/// The attribute of a reply that holds the address of its parent post.
+const PARENT_ATTRIBUTE: &[u8] = b"parent";
+
 /// Creates a post as a Core asset at PDA(["post", profile, post_count]).
 /// The author pays the rent and becomes the first owner of the post.
 ///
@@ -29,7 +32,7 @@ use crate::ID;
 /// A client that sends only the text (an older client) creates a post without an image.
 ///
 /// A client that sends no parent puts the address of this program in the `parent` position,
-/// as in Anchor.
+/// as in Anchor. The parent must be a post that is not a reply.
 pub fn process(accounts: &mut [AccountView], args: &[u8]) -> ProgramResult {
     let [author, config, profile, post, collection, core_authority, parent, system_program, mpl_core_program, event_authority, program, ..] =
         accounts
@@ -72,13 +75,23 @@ pub fn process(accounts: &mut [AccountView], args: &[u8]) -> ProgramResult {
         return Err(ForeverinkError::PostTooLong.into());
     }
 
+    // A reply answers a post. A reply cannot have replies. Thus, a thread has only one level.
     let parent_key = if parent.address() == &ID {
         None
     } else {
-        let valid = parent.owned_by(&MPL_CORE_ID)
-            && mpl_core::is_asset_in_collection(&parent.try_borrow()?, &config.collection);
-        if !valid {
+        if !parent.owned_by(&MPL_CORE_ID) {
             return Err(ForeverinkError::InvalidParent.into());
+        }
+        let data = parent.try_borrow()?;
+        if !mpl_core::is_asset_in_collection(&data, &config.collection) {
+            return Err(ForeverinkError::InvalidParent.into());
+        }
+        // Only this program mints into the collection, and the Attributes plugin is immutable.
+        // Thus, the "parent" attribute shows if the parent is a reply.
+        match mpl_core::asset_has_attribute(&data, PARENT_ATTRIBUTE) {
+            Some(false) => {}
+            Some(true) => return Err(ForeverinkError::ReplyToReply.into()),
+            None => return Err(ForeverinkError::InvalidParent.into()),
         }
         Some(*parent.address())
     };
@@ -93,7 +106,7 @@ pub fn process(accounts: &mut [AccountView], args: &[u8]) -> ProgramResult {
     attributes.push((b"index", AttributeValue::U64(index)));
     attributes.push((b"created_at", AttributeValue::I64(now)));
     if let Some(parent) = &parent_key {
-        attributes.push((b"parent", AttributeValue::Base58(parent)));
+        attributes.push((PARENT_ATTRIBUTE, AttributeValue::Base58(parent)));
     }
 
     let name = post_name(text);

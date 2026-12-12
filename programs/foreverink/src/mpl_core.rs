@@ -26,7 +26,12 @@ const SOME: u8 = 1;
 
 // Byte offsets in a Core asset account (`BaseAssetV1`).
 const KEY_ASSET_V1: u8 = 1;
+const KEY_PLUGIN_HEADER_V1: u8 = 3;
+const KEY_PLUGIN_REGISTRY_V1: u8 = 4;
+const UPDATE_AUTHORITY_NONE: u8 = 0;
 const UPDATE_AUTHORITY_COLLECTION: u8 = 2;
+/// The plugin authority `Address { address }`. It is the only plugin authority with data.
+const PLUGIN_AUTHORITY_ADDRESS: u8 = 3;
 const ASSET_UPDATE_AUTHORITY_TAG: usize = 1 + 32;
 const ASSET_UPDATE_AUTHORITY_ADDRESS: usize = ASSET_UPDATE_AUTHORITY_TAG + 1;
 
@@ -232,6 +237,100 @@ pub fn is_asset_in_collection(data: &[u8], collection: &Address) -> bool {
             == collection.as_ref()[..]
 }
 
+/// Returns true if the Attributes plugin of a Core asset has an attribute with the key `key`.
+/// Returns `None` if the data is not a valid asset.
+///
+/// Layout: `BaseAssetV1`, then a `PluginHeaderV1` with the offset of the `PluginRegistryV1`.
+/// Each record of the registry gives the offset of one plugin. The plugin data at that offset
+/// starts with the plugin type.
+#[inline(never)]
+pub fn asset_has_attribute(data: &[u8], key: &[u8]) -> Option<bool> {
+    let mut asset = Cursor { data, pos: 0 };
+    if asset.u8()? != KEY_ASSET_V1 {
+        return None;
+    }
+    asset.take(32)?; // owner
+    if asset.u8()? != UPDATE_AUTHORITY_NONE {
+        asset.take(32)?;
+    }
+    asset.string()?; // name
+    asset.string()?; // uri
+    if asset.u8()? != NONE {
+        asset.take(8)?; // seq
+    }
+    if asset.pos == data.len() {
+        return Some(false); // no plugins
+    }
+    if asset.u8()? != KEY_PLUGIN_HEADER_V1 {
+        return None;
+    }
+    let mut registry = Cursor::at(data, asset.u64()?)?;
+    if registry.u8()? != KEY_PLUGIN_REGISTRY_V1 {
+        return None;
+    }
+    for _ in 0..registry.u32()? {
+        let plugin_type = registry.u8()?;
+        if registry.u8()? == PLUGIN_AUTHORITY_ADDRESS {
+            registry.take(32)?;
+        }
+        let offset = registry.u64()?;
+        if plugin_type != PLUGIN_ATTRIBUTES {
+            continue;
+        }
+        let mut plugin = Cursor::at(data, offset)?;
+        if plugin.u8()? != PLUGIN_ATTRIBUTES {
+            return None;
+        }
+        for _ in 0..plugin.u32()? {
+            let name = plugin.string()?;
+            plugin.string()?; // value
+            if name == key {
+                return Some(true);
+            }
+        }
+        return Some(false);
+    }
+    Some(false)
+}
+
+/// A position in account data. Each read returns `None` if the data ends too soon.
+struct Cursor<'a> {
+    data: &'a [u8],
+    pos: usize,
+}
+
+impl<'a> Cursor<'a> {
+    fn at(data: &'a [u8], pos: u64) -> Option<Self> {
+        let pos = usize::try_from(pos).ok().filter(|pos| *pos <= data.len())?;
+        Some(Self { data, pos })
+    }
+
+    #[inline(never)]
+    fn take(&mut self, len: usize) -> Option<&'a [u8]> {
+        let bytes = self.data.get(self.pos..self.pos.checked_add(len)?)?;
+        self.pos += len;
+        Some(bytes)
+    }
+
+    fn u8(&mut self) -> Option<u8> {
+        Some(self.take(1)?[0])
+    }
+
+    fn u32(&mut self) -> Option<u32> {
+        Some(u32::from_le_bytes(self.take(4)?.try_into().ok()?))
+    }
+
+    fn u64(&mut self) -> Option<u64> {
+        Some(u64::from_le_bytes(self.take(8)?.try_into().ok()?))
+    }
+
+    /// Reads a Borsh string as raw bytes: a u32 length, then the bytes.
+    fn string(&mut self) -> Option<&'a [u8]> {
+        let len = self.u32()? as usize;
+        self.take(len)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -281,5 +380,76 @@ mod tests {
         assert!(!is_asset_in_collection(&[0], &collection));
         data[0] = 5; // CollectionV1
         assert!(!is_asset_in_collection(&data, &collection));
+    }
+
+    /// Builds the account data of an asset with a Royalties plugin and an Attributes plugin.
+    /// The Royalties record has an `Address` authority, which has 32 bytes of data.
+    fn asset_with_attributes(keys: &[&[u8]]) -> Vec<u8> {
+        let mut data = vec![KEY_ASSET_V1];
+        data.extend_from_slice(&[1; 32]); // owner
+        data.push(UPDATE_AUTHORITY_COLLECTION);
+        data.extend_from_slice(&[5; 32]);
+        data.put_str(b"hi"); // name
+        data.put_str(b""); // uri
+        data.push(NONE); // seq
+        let header = data.len();
+        data.push(KEY_PLUGIN_HEADER_V1);
+        data.put_u64(0); // the registry offset, set below
+
+        let royalties = data.len() as u64;
+        data.extend_from_slice(&[PLUGIN_ROYALTIES, 0, 0, 0, 0, 0, 0, RULE_SET_NONE]);
+        let attributes = data.len() as u64;
+        data.push(PLUGIN_ATTRIBUTES);
+        data.put_u32(keys.len() as u32);
+        for key in keys {
+            data.put_str(key);
+            data.put_str(b"value");
+        }
+
+        let registry = data.len() as u64;
+        data[header + 1..header + 9].copy_from_slice(&registry.to_le_bytes());
+        data.push(KEY_PLUGIN_REGISTRY_V1);
+        data.put_u32(2);
+        data.extend_from_slice(&[PLUGIN_ROYALTIES, PLUGIN_AUTHORITY_ADDRESS]);
+        data.extend_from_slice(&[9; 32]);
+        data.put_u64(royalties);
+        data.extend_from_slice(&[PLUGIN_ATTRIBUTES, PLUGIN_AUTHORITY_NONE]);
+        data.put_u64(attributes);
+        data.put_u32(0); // external registry
+        data
+    }
+
+    #[test]
+    fn finds_attribute() {
+        let reply = asset_with_attributes(&[b"text", b"author", b"parent"]);
+        assert_eq!(asset_has_attribute(&reply, b"parent"), Some(true));
+        assert_eq!(asset_has_attribute(&reply, b"text"), Some(true));
+        let post = asset_with_attributes(&[b"text", b"author", b"index"]);
+        assert_eq!(asset_has_attribute(&post, b"parent"), Some(false));
+        // A key that starts the same way is a different key.
+        let other = asset_with_attributes(&[b"parents"]);
+        assert_eq!(asset_has_attribute(&other, b"parent"), Some(false));
+    }
+
+    #[test]
+    fn attribute_check_rejects_bad_data() {
+        let mut data = asset_with_attributes(&[b"parent"]);
+        assert!(asset_has_attribute(&data[..data.len() - 30], b"parent").is_none());
+        assert!(asset_has_attribute(&[0], b"parent").is_none());
+        // A registry offset after the end of the data.
+        let header = 1 + 32 + 33 + 6 + 4 + 1;
+        data[header + 1..header + 9].copy_from_slice(&u64::MAX.to_le_bytes());
+        assert!(asset_has_attribute(&data, b"parent").is_none());
+    }
+
+    #[test]
+    fn asset_without_plugins_has_no_attributes() {
+        let mut data = vec![KEY_ASSET_V1];
+        data.extend_from_slice(&[1; 32]);
+        data.push(UPDATE_AUTHORITY_NONE);
+        data.put_str(b"hi");
+        data.put_str(b"");
+        data.push(NONE);
+        assert_eq!(asset_has_attribute(&data, b"parent"), Some(false));
     }
 }

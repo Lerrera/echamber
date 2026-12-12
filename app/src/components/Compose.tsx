@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Address } from "@solana/kit";
 import type { TransactionRunner } from "../hooks";
 import type { ImageStage } from "../image/post-image";
-import { createPost, utf8Length, type ProfileEntry } from "../lib";
+import { createPost, utf8Length, type Post, type ProfileEntry } from "../lib";
 import { estimatePostCost, formatCost, volumeOf } from "../ui";
 
 const STAGE_LABELS: Record<ImageStage, string> = {
@@ -19,8 +19,8 @@ type ComposeProps = {
   maxBytes: number;
   /** True if the config has a URI prefix. Then each post gets an image on Arweave. */
   withImage: boolean;
-  /** The parent post of a reply. */
-  replyTo: Address | null;
+  /** The parent post of a reply. It must not be a reply: replies cannot have replies. */
+  replyTo: Post | null;
   tx: TransactionRunner;
   /** Receives the address of the new post. */
   onPosted: (post: Address) => void;
@@ -67,7 +67,7 @@ export function Compose({
         createPost(client, {
           profile: profile.address,
           text,
-          parent: replyTo,
+          parent: replyTo?.address ?? null,
           prepareImage: withImage
             ? async (post, prefix) => {
                 // The renderer is large. Load it only when the user posts.
@@ -75,6 +75,7 @@ export function Compose({
                 const id = await preparePostImage({
                   text,
                   post,
+                  parent: replyTo && { address: replyTo.address, text: replyTo.text },
                   prefix,
                   onStage: (stage) => step(STAGE_LABELS[stage]),
                 });
@@ -140,7 +141,9 @@ export function Compose({
             {cost !== null && <span className="price">{formatCost(cost)}</span>}
           </button>
         </div>
-        {withImage && preview && !empty && <ImagePreview text={text} />}
+        {withImage && preview && !empty && (
+          <ImagePreview text={text} parent={replyTo?.text ?? null} />
+        )}
       </div>
     </form>
   );
@@ -148,9 +151,9 @@ export function Compose({
 
 /**
  * Shows the exact image that wallets will show for the post. The image updates a short time
- * after the user stops typing.
+ * after the user stops typing. The image of a reply also shows the parent text.
  */
-function ImagePreview({ text }: { text: string }) {
+function ImagePreview({ text, parent }: { text: string; parent: string | null }) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -160,7 +163,7 @@ function ImagePreview({ text }: { text: string }) {
     const timer = setTimeout(async () => {
       try {
         const { renderPostImage } = await import("../image/render");
-        const png = await renderPostImage(text);
+        const png = await renderPostImage(text, parent);
         if (cancelled) return;
         created = URL.createObjectURL(new Blob([png as BlobPart], { type: "image/png" }));
         setUrl(created);
@@ -174,7 +177,7 @@ function ImagePreview({ text }: { text: string }) {
       clearTimeout(timer);
       if (created) URL.revokeObjectURL(created);
     };
-  }, [text]);
+  }, [text, parent]);
 
   return (
     <figure className="compose-preview">
@@ -184,7 +187,10 @@ function ImagePreview({ text }: { text: string }) {
         <span className="compose-preview-empty">{failed ? "No preview." : "Drawing…"}</span>
       )}
       <figcaption className="hint">
-        Wallets show this image. It goes to Arweave with the post, and the text stays on-chain.
+        {parent === null
+          ? "Wallets show this image."
+          : "Wallets show this image, with the post that you answer above your reply."}{" "}
+        It goes to Arweave with the post, and the text stays on-chain.
       </figcaption>
     </figure>
   );
