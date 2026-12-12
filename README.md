@@ -140,13 +140,16 @@ Docker writes the build output as root. Before the next `npm run build` or `npm 
 solana-verify verify-from-repo -u devnet \
   --program-id A6oghkdCr626usr2VaC3qfeGkRemefNURZDogr3F39JU \
   --library-name foreverink --arch v3 --commit-hash <commit> \
+  --base-image solanafoundation/solana-verifiable-build@sha256:12fd4c0a0790f0fc41ef74b0cdb6bccc167ba6137eb1adb749bac649481c86bd \
   https://github.com/Lerrera/foreverink
 ```
+
+`--base-image` names the image of Solana 4.3.0, the same image that `[workspace.metadata.cli]` selects. The command stores it with the other build arguments. The OtterSec servers use these arguments, and they can run an older `solana-verify` that does not know Solana 4.3.0. When you change the version in `Cargo.toml`, change this image too. `image_config.rs` in the `solana-verify` source gives the image of each version.
 
 After each deploy, the upgrade authority records the verification on-chain:
 
 1. Push the commit that you deployed.
-2. Run the `verify-from-repo` command above with the wallet of the upgrade authority. When the hashes are the same, the command asks to write the build data to a PDA of the OtterSec verify program (`verifycLy8mB96wd9wqq3WDXQwM4oU6r42Th37Db9fC`). The build data is the repository, the commit, and the build arguments, `--arch v3` included. Answer yes.
+2. Run the `verify-from-repo` command above with the wallet of the upgrade authority. When the hashes are the same, the command asks to write the build data to a PDA of the OtterSec verify program (`verifycLy8mB96wd9wqq3WDXQwM4oU6r42Th37Db9fC`). The build data is the repository, the commit, and the build arguments, `--arch v3` and `--base-image` included. Answer yes.
 3. Send a remote job. The OtterSec server builds the commit again and compares the hash. Explorers show its result.
 
    ```bash
