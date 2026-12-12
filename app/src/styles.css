@@ -449,13 +449,6 @@ a.text-button[aria-current] {
   padding: 0 20px 120px;
 }
 
-.intro {
-  padding: 28px 0 24px;
-  font-size: 19px;
-  line-height: 1.4;
-  border-bottom: 1px solid var(--line);
-}
-
 .notice {
   padding: 24px 0;
   color: var(--muted);
@@ -1012,31 +1005,6 @@ a.tag:hover {
   line-height: 1.02;
 }
 
-.fact {
-  padding: 16px 0 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.fact + .fact {
-  border-top: 1px solid var(--line);
-}
-
-.fact-title {
-  margin: 0;
-  font-size: clamp(22px, 5vw, 27px);
-  font-weight: 760;
-  font-stretch: 115%;
-  letter-spacing: -0.015em;
-  line-height: 1.12;
-}
-
-.fact p {
-  max-width: 58ch;
-  font-size: 16.5px;
-}
-
 .about-copy {
   padding-top: 14px;
   max-width: 36em;
@@ -1056,10 +1024,14 @@ a.tag:hover {
   margin-top: 28px;
 }
 
+/* The one warning: the same size as the copy, with a black bar on the left. */
 .about-warning {
-  margin-top: 6px;
+  margin-top: 16px;
+  max-width: 36em;
   padding: 2px 0 2px 14px;
   border-left: 3px solid var(--ink);
+  font-size: 17.5px;
+  line-height: 1.45;
   font-weight: 600;
 }
 

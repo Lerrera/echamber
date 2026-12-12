@@ -5,7 +5,10 @@ import { createPost, utf8Length, type ProfileEntry } from "../lib";
 import { estimatePostCost, formatCost, volumeOf } from "../ui";
 
 type ComposeProps = {
-  profile: ProfileEntry;
+  /** The profile of the author. Null shows the box, but the post button stays off. */
+  profile: ProfileEntry | null;
+  /** Tells the user why the post button is off. Shows only while `profile` is null. */
+  blockedHint?: string;
   maxBytes: number;
   /** The parent post of a reply. */
   replyTo: Address | null;
@@ -18,13 +21,23 @@ type ComposeProps = {
 /**
  * The text box for a new post or a reply.
  * The text gets smaller while it gets longer, the same as in the feed.
+ * Without a profile, the user can type, but cannot post. The text stays while the user connects.
  */
-export function Compose({ profile, maxBytes, replyTo, tx, onPosted, autoFocus }: ComposeProps) {
+export function Compose({
+  profile,
+  blockedHint,
+  maxBytes,
+  replyTo,
+  tx,
+  onPosted,
+  autoFocus,
+}: ComposeProps) {
   const [text, setText] = useState("");
   const area = useRef<HTMLTextAreaElement>(null);
   const bytes = utf8Length(text);
   const over = bytes > maxBytes;
   const empty = text.trim().length === 0;
+  const blocked = profile === null;
   const cost = estimatePostCost(text || " ", replyTo !== null);
 
   // Grow the box with the text.
@@ -36,7 +49,7 @@ export function Compose({ profile, maxBytes, replyTo, tx, onPosted, autoFocus }:
   }, [text]);
 
   const submit = async () => {
-    if (empty || over || tx.pending) return;
+    if (!profile || empty || over || tx.pending) return;
     const post = await tx.run(
       { pending: replyTo ? "Replying…" : "Posting…", done: replyTo ? "Reply posted." : "Posted." },
       (client) => createPost(client, { profile: profile.address, text, parent: replyTo }),
@@ -75,8 +88,14 @@ export function Compose({ profile, maxBytes, replyTo, tx, onPosted, autoFocus }:
           <span className={over ? "count over" : "count"} aria-live="polite">
             {bytes}/{maxBytes} bytes
           </span>
-          <span className="hint compose-hint">No edits. Only burns.</span>
-          <button type="submit" className="button primary" disabled={empty || over || tx.pending}>
+          <span className="hint compose-hint">
+            {blocked ? (blockedHint ?? "Connect a wallet to post.") : "No edits. Only burns."}
+          </span>
+          <button
+            type="submit"
+            className="button primary"
+            disabled={blocked || empty || over || tx.pending}
+          >
             {replyTo ? "Reply" : "Post"}
             {cost !== null && <span className="price">{formatCost(cost)}</span>}
           </button>
