@@ -150,11 +150,11 @@ export function App() {
               />
 
               <nav className="tabs" aria-label="Lists">
-                <a href="#/" aria-current={bag ? undefined : "page"}>
+                <a href={hrefFor({ kind: "feed" })} aria-current={bag ? undefined : "page"}>
                   Everyone
                 </a>
                 {wallet && (
-                  <a href="#/bag" aria-current={bag ? "page" : undefined}>
+                  <a href={hrefFor({ kind: "bag" })} aria-current={bag ? "page" : undefined}>
                     Your bag
                   </a>
                 )}

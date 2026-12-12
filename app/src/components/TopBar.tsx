@@ -11,7 +11,7 @@ import { DEFAULT_RPC_URL, getRpcUrl, saveRpcUrl } from "../config";
 import { explorerAddressUrl } from "../explorer";
 import { useCopy } from "../hooks";
 import { shortAddress, type ProfileEntry } from "../lib";
-import { profileHref } from "../route";
+import { aboutHref, hrefFor, profileHref } from "../route";
 import { NETWORK } from "../ui";
 import { Dialog } from "./Dialog";
 import { Menu } from "./Menu";
@@ -34,7 +34,7 @@ export function TopBar({
   return (
     <header className="topbar">
       <div className="topbar-inner">
-        <a href="#/" className="wordmark" aria-label="foreverink home">
+        <a href={hrefFor({ kind: "feed" })} className="wordmark" aria-label="foreverink home">
           foreverink
           <span className="echo" aria-hidden="true">
             ink
@@ -52,7 +52,11 @@ export function TopBar({
           </span>
         )}
         <div className="topbar-actions">
-          <a href="#/about" className="text-button" aria-current={onAbout ? "true" : undefined}>
+          <a
+            href={aboutHref("overview")}
+            className="text-button"
+            aria-current={onAbout ? "true" : undefined}
+          >
             About
           </a>
           <button type="button" className="text-button" onClick={() => setSettings(true)}>

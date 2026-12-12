@@ -8,6 +8,8 @@ npm-debug.log*
 
 # Frontend build output
 app/dist/
+# Local state of Wrangler (Cloudflare CLI).
+app/.wrangler/
 
 # Local validator ledger (npm test, solana-test-validator)
 test-ledger/

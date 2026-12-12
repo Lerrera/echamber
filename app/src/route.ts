@@ -1,10 +1,12 @@
-// A small router on the URL hash. The app is a static site, so it cannot use server paths.
-// Links:  #/  #/bag  #/about  #/about/<page>  #/post/<address>  #/profile/<address>
+// A small router on the URL path, with the History API.
+// Links:  /  /bag  /about  /about/<page>  /post/<address>  /profile/<address>
+// The host must answer each path with index.html (see app/wrangler.jsonc). A click on an app link
+// changes the path without a page load. Old links with a hash (/#/post/...) change to the path.
 // The router keeps the scroll position of each page. Thus, "Back" returns to the same place.
 import { useEffect, useLayoutEffect, useState, type RefObject } from "react";
 import { isAddress, type Address } from "@solana/kit";
 
-/** The pages of the about section, in reading order. "overview" has the link #/about. */
+/** The pages of the about section, in reading order. "overview" has the link /about. */
 export const ABOUT_PAGES = [
   "overview",
   "how-it-works",
@@ -26,8 +28,8 @@ export type Route =
   | { kind: "profile"; address: Address }
   | { kind: "missing" };
 
-export function parseHash(hash: string): Route {
-  const [page, value, ...rest] = hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+export function parsePath(path: string): Route {
+  const [page, value, ...rest] = path.split("/").filter(Boolean);
   if (!page) return { kind: "feed" };
   if (page === "bag" && !value) return { kind: "bag" };
   // An unknown about page (for example an old link) opens the first page, not the feed.
@@ -47,15 +49,15 @@ export function hrefFor(route: Route): string {
   switch (route.kind) {
     case "feed":
     case "missing":
-      return "#/";
+      return "/";
     case "bag":
-      return "#/bag";
+      return "/bag";
     case "about":
-      return route.page === "overview" ? "#/about" : `#/about/${route.page}`;
+      return route.page === "overview" ? "/about" : `/about/${route.page}`;
     case "post":
-      return `#/post/${route.address}`;
+      return `/post/${route.address}`;
     case "profile":
-      return `#/profile/${route.address}`;
+      return `/profile/${route.address}`;
   }
 }
 
@@ -65,13 +67,47 @@ export const aboutHref = (page: AboutPage) => hrefFor({ kind: "about", page });
 
 /** Returns a full link to a post, for example to share it. */
 export function postUrl(address: Address): string {
-  const { origin, pathname, search } = window.location;
-  return `${origin}${pathname}${search}${postHref(address)}`;
+  return `${window.location.origin}${postHref(address)}`;
 }
 
+/** The event that tells `useRoute` about a new path from `navigate`. */
+const ROUTE_EVENT = "foreverink:route";
+
 export function navigate(route: Route): void {
-  const hash = hrefFor(route);
-  if (window.location.hash !== hash) window.location.hash = hash;
+  go(hrefFor(route));
+}
+
+/** Opens a path as a new history entry, without a page load. */
+function go(path: string): void {
+  if (window.location.pathname === path) return;
+  history.pushState({ foreverinkDepth: depth + 1 }, "", path);
+  window.dispatchEvent(new Event(ROUTE_EVENT));
+}
+
+// Old links have a hash route, for example /#/post/<address>. Change them to the path at the start,
+// before the app reads the route.
+if (window.location.hash.startsWith("#/")) {
+  history.replaceState(
+    history.state,
+    "",
+    `${window.location.hash.slice(1)}${window.location.search}`,
+  );
+}
+
+/**
+ * Handles a click on a link to an app page: it changes the path without a page load.
+ * Links that open a new tab, other sites, and files keep the normal behavior of the browser.
+ */
+function onLinkClick(event: MouseEvent): void {
+  if (event.defaultPrevented || event.button !== 0) return;
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const link = event.target instanceof Element ? event.target.closest("a") : null;
+  if (!link || !link.href || link.hasAttribute("download")) return;
+  if (link.target && link.target !== "_self") return;
+  const url = new URL(link.href);
+  if (url.origin !== window.location.origin || parsePath(url.pathname).kind === "missing") return;
+  event.preventDefault();
+  go(url.pathname);
 }
 
 /** Scroll positions by hash. */
@@ -103,7 +139,7 @@ export function goBack(): void {
   else navigate({ kind: "feed" });
 }
 
-const currentKey = () => hrefFor(parseHash(window.location.hash));
+const currentKey = () => hrefFor(parsePath(window.location.pathname));
 
 /**
  * Keeps the scroll position of an element that scrolls by itself (not the window), for example
@@ -122,7 +158,7 @@ export function useScrollMemory(element: RefObject<HTMLElement | null>, key: str
   }, [element, key]);
 }
 
-/** Returns the current route. It changes when the hash changes. */
+/** Returns the current route. It changes when the path changes. */
 export function useRoute(): Route {
   const [key, setKey] = useState(currentKey);
 
@@ -131,16 +167,20 @@ export function useRoute(): Route {
     let current = currentKey();
     const onScroll = () => scrollPositions.set(current, window.scrollY);
     syncDepth(false);
-    const onHashChange = () => {
+    const onRouteChange = () => {
       syncDepth(true);
       current = currentKey();
       setKey(current);
     };
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("hashchange", onHashChange);
+    window.addEventListener("popstate", onRouteChange);
+    window.addEventListener(ROUTE_EVENT, onRouteChange);
+    document.addEventListener("click", onLinkClick);
     return () => {
       window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("hashchange", onHashChange);
+      window.removeEventListener("popstate", onRouteChange);
+      window.removeEventListener(ROUTE_EVENT, onRouteChange);
+      document.removeEventListener("click", onLinkClick);
     };
   }, []);
 
@@ -149,5 +189,5 @@ export function useRoute(): Route {
     window.scrollTo(0, scrollPositions.get(key) ?? 0);
   }, [key]);
 
-  return parseHash(key);
+  return parsePath(key);
 }

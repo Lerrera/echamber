@@ -199,6 +199,8 @@ The app in `app/` is a static React site. It reads all data from a Solana RPC, a
 
 To load the feed, the app finds all profiles with `getProgramAccounts`. Then it derives the post addresses and loads the posts with `getMultipleAccounts`.
 
+The app uses path routes, for example `/post/<address>`. Thus, the host must answer each path that is not a file with `index.html`. On Cloudflare, `app/wrangler.jsonc` does that (`"not_found_handling": "single-page-application"`). The site must be at the root of its domain. Old links with a hash, for example `/#/post/<address>`, still work: the app changes them to the path.
+
 The app uses `@solana/kit` plugin clients and a client that Codama generates from the IDL. It sends v1 transactions. For a wallet that cannot sign v1, it uses v0 or legacy transactions. All foreverink transactions fit in 1232 bytes.
 
 ```bash

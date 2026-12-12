@@ -1,0 +1,13 @@
+// Cloudflare Workers configuration for the static site. `npx wrangler deploy` uploads the
+// files in dist/ (the output of `npm run build`) as static assets. The site has no server code.
+// The app uses path routes (/post/...). Thus, a path that is not a file must get index.html.
+// "single-page-application" does that, with the status 200.
+// The name must be the same as the name of the Worker in the Cloudflare dashboard.
+{
+  "name": "foreverink",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}

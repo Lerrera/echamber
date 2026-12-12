@@ -10,7 +10,7 @@ import { explorerAddressUrl } from "../explorer";
 import { FOREVERINK_PROGRAM_ADDRESS, type Config } from "../generated";
 import { useBuildCheck, type BuildCheck } from "../hooks";
 import { otterStatusUrl } from "../lib";
-import { ABOUT_PAGES, aboutHref, type AboutPage } from "../route";
+import { ABOUT_PAGES, aboutHref, hrefFor, type AboutPage } from "../route";
 import {
   CORE_CREATE_FEE_SOL,
   estimatePostCost,
@@ -927,7 +927,7 @@ function End() {
     <footer className="about-end">
       <p className="about-end-title">Say something permanent.</p>
       <div className="row">
-        <a className="button primary" href="#/">
+        <a className="button primary" href={hrefFor({ kind: "feed" })}>
           Write a post
         </a>
       </div>
