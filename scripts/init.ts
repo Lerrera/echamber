@@ -7,10 +7,10 @@ import * as anchor from "@coral-xyz/anchor";
 import { Program } from "@coral-xyz/anchor";
 import { PublicKey } from "@solana/web3.js";
 import { readFileSync } from "node:fs";
-import type { Echamber } from "../idl/echamber";
+import type { Foreverink } from "../idl/foreverink";
 
 // Run from the root of the repository, as `anchor test` and `anchor run` do.
-const idl = JSON.parse(readFileSync("idl/echamber.json", "utf8")) as Echamber;
+const idl = JSON.parse(readFileSync("idl/foreverink.json", "utf8")) as Foreverink;
 
 const BPF_UPGRADEABLE_LOADER = new PublicKey("BPFLoaderUpgradeab1e11111111111111111111111");
 
@@ -18,15 +18,15 @@ const BPF_UPGRADEABLE_LOADER = new PublicKey("BPFLoaderUpgradeab1e11111111111111
 const SETTINGS = {
   royaltyBps: 500, // 5% resale royalty to the author
   maxPostLen: 500,
-  rendererUri: "",
-  collectionName: "echamber posts",
+  uriPrefix: "",
+  collectionName: "foreverink posts",
   collectionUri: "",
 };
 
 async function main() {
   const provider = anchor.AnchorProvider.env();
   anchor.setProvider(provider);
-  const program = new Program<Echamber>(idl, provider);
+  const program = new Program<Foreverink>(idl, provider);
   const admin = provider.wallet.publicKey;
   const pda = (seeds: Buffer[]) => PublicKey.findProgramAddressSync(seeds, program.programId)[0];
 

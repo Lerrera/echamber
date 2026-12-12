@@ -49,6 +49,7 @@ import {
   getInitializeInstructionAsync,
   getProposeProfileAuthorityInstruction,
   getTransferAdminInstructionAsync,
+  getUpdateCollectionInstructionAsync,
   getUpdateConfigInstructionAsync,
   getUpdateProfileInstruction,
   getWithdrawEarningsInstruction,
@@ -58,6 +59,7 @@ import {
   parseInitializeInstruction,
   parseProposeProfileAuthorityInstruction,
   parseTransferAdminInstruction,
+  parseUpdateCollectionInstruction,
   parseUpdateConfigInstruction,
   parseUpdateProfileInstruction,
   parseWithdrawEarningsInstruction,
@@ -71,11 +73,13 @@ import {
   type ParsedInitializeInstruction,
   type ParsedProposeProfileAuthorityInstruction,
   type ParsedTransferAdminInstruction,
+  type ParsedUpdateCollectionInstruction,
   type ParsedUpdateConfigInstruction,
   type ParsedUpdateProfileInstruction,
   type ParsedWithdrawEarningsInstruction,
   type ProposeProfileAuthorityInput,
   type TransferAdminAsyncInput,
+  type UpdateCollectionAsyncInput,
   type UpdateConfigAsyncInput,
   type UpdateProfileInput,
   type WithdrawEarningsInput,
@@ -88,17 +92,17 @@ import {
   findProfilePda,
 } from "../pdas";
 
-export const ECHAMBER_PROGRAM_ADDRESS =
+export const FOREVERINK_PROGRAM_ADDRESS =
   "A6oghkdCr626usr2VaC3qfeGkRemefNURZDogr3F39JU" as Address<"A6oghkdCr626usr2VaC3qfeGkRemefNURZDogr3F39JU">;
 
-export enum EchamberAccount {
+export enum ForeverinkAccount {
   Config,
   Profile,
 }
 
-export function identifyEchamberAccount(
+export function identifyForeverinkAccount(
   account: { data: ReadonlyUint8Array } | ReadonlyUint8Array,
-): EchamberAccount {
+): ForeverinkAccount {
   const data = "data" in account ? account.data : account;
   if (
     containsBytes(
@@ -109,7 +113,7 @@ export function identifyEchamberAccount(
       0,
     )
   ) {
-    return EchamberAccount.Config;
+    return ForeverinkAccount.Config;
   }
   if (
     containsBytes(
@@ -120,23 +124,23 @@ export function identifyEchamberAccount(
       0,
     )
   ) {
-    return EchamberAccount.Profile;
+    return ForeverinkAccount.Profile;
   }
   throw new SolanaError(
     SOLANA_ERROR__PROGRAM_CLIENTS__FAILED_TO_IDENTIFY_ACCOUNT,
-    { accountData: data, programName: "echamber" },
+    { accountData: data, programName: "foreverink" },
   );
 }
 
-export enum EchamberEvent {
+export enum ForeverinkEvent {
   PostCreated,
   ProfileAuthorityChanged,
   ProfileCreated,
 }
 
-export function identifyEchamberEvent(
+export function identifyForeverinkEvent(
   event: { data: ReadonlyUint8Array } | ReadonlyUint8Array,
-): EchamberEvent {
+): ForeverinkEvent {
   const data = "data" in event ? event.data : event;
   if (
     containsBytes(
@@ -147,7 +151,7 @@ export function identifyEchamberEvent(
       0,
     )
   ) {
-    return EchamberEvent.PostCreated;
+    return ForeverinkEvent.PostCreated;
   }
   if (
     containsBytes(
@@ -158,7 +162,7 @@ export function identifyEchamberEvent(
       0,
     )
   ) {
-    return EchamberEvent.ProfileAuthorityChanged;
+    return ForeverinkEvent.ProfileAuthorityChanged;
   }
   if (
     containsBytes(
@@ -169,28 +173,29 @@ export function identifyEchamberEvent(
       0,
     )
   ) {
-    return EchamberEvent.ProfileCreated;
+    return ForeverinkEvent.ProfileCreated;
   }
   throw new Error(
-    "The provided event could not be identified as a echamber event.",
+    "The provided event could not be identified as a foreverink event.",
   );
 }
 
-export enum EchamberInstruction {
+export enum ForeverinkInstruction {
   AcceptProfileAuthority,
   CreatePost,
   CreateProfile,
   Initialize,
   ProposeProfileAuthority,
   TransferAdmin,
+  UpdateCollection,
   UpdateConfig,
   UpdateProfile,
   WithdrawEarnings,
 }
 
-export function identifyEchamberInstruction(
+export function identifyForeverinkInstruction(
   instruction: { data: ReadonlyUint8Array } | ReadonlyUint8Array,
-): EchamberInstruction {
+): ForeverinkInstruction {
   const data = "data" in instruction ? instruction.data : instruction;
   if (
     containsBytes(
@@ -201,7 +206,7 @@ export function identifyEchamberInstruction(
       0,
     )
   ) {
-    return EchamberInstruction.AcceptProfileAuthority;
+    return ForeverinkInstruction.AcceptProfileAuthority;
   }
   if (
     containsBytes(
@@ -212,7 +217,7 @@ export function identifyEchamberInstruction(
       0,
     )
   ) {
-    return EchamberInstruction.CreatePost;
+    return ForeverinkInstruction.CreatePost;
   }
   if (
     containsBytes(
@@ -223,7 +228,7 @@ export function identifyEchamberInstruction(
       0,
     )
   ) {
-    return EchamberInstruction.CreateProfile;
+    return ForeverinkInstruction.CreateProfile;
   }
   if (
     containsBytes(
@@ -234,7 +239,7 @@ export function identifyEchamberInstruction(
       0,
     )
   ) {
-    return EchamberInstruction.Initialize;
+    return ForeverinkInstruction.Initialize;
   }
   if (
     containsBytes(
@@ -245,7 +250,7 @@ export function identifyEchamberInstruction(
       0,
     )
   ) {
-    return EchamberInstruction.ProposeProfileAuthority;
+    return ForeverinkInstruction.ProposeProfileAuthority;
   }
   if (
     containsBytes(
@@ -256,7 +261,18 @@ export function identifyEchamberInstruction(
       0,
     )
   ) {
-    return EchamberInstruction.TransferAdmin;
+    return ForeverinkInstruction.TransferAdmin;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([97, 70, 36, 49, 138, 12, 199, 239]),
+      ),
+      0,
+    )
+  ) {
+    return ForeverinkInstruction.UpdateCollection;
   }
   if (
     containsBytes(
@@ -267,7 +283,7 @@ export function identifyEchamberInstruction(
       0,
     )
   ) {
-    return EchamberInstruction.UpdateConfig;
+    return ForeverinkInstruction.UpdateConfig;
   }
   if (
     containsBytes(
@@ -278,7 +294,7 @@ export function identifyEchamberInstruction(
       0,
     )
   ) {
-    return EchamberInstruction.UpdateProfile;
+    return ForeverinkInstruction.UpdateProfile;
   }
   if (
     containsBytes(
@@ -289,138 +305,151 @@ export function identifyEchamberInstruction(
       0,
     )
   ) {
-    return EchamberInstruction.WithdrawEarnings;
+    return ForeverinkInstruction.WithdrawEarnings;
   }
   throw new SolanaError(
     SOLANA_ERROR__PROGRAM_CLIENTS__FAILED_TO_IDENTIFY_INSTRUCTION,
-    { instructionData: data, programName: "echamber" },
+    { instructionData: data, programName: "foreverink" },
   );
 }
 
-export type ParsedEchamberInstruction<
+export type ParsedForeverinkInstruction<
   TProgram extends string = "A6oghkdCr626usr2VaC3qfeGkRemefNURZDogr3F39JU",
 > =
   | ({
-      instructionType: EchamberInstruction.AcceptProfileAuthority;
+      instructionType: ForeverinkInstruction.AcceptProfileAuthority;
     } & ParsedAcceptProfileAuthorityInstruction<TProgram>)
   | ({
-      instructionType: EchamberInstruction.CreatePost;
+      instructionType: ForeverinkInstruction.CreatePost;
     } & ParsedCreatePostInstruction<TProgram>)
   | ({
-      instructionType: EchamberInstruction.CreateProfile;
+      instructionType: ForeverinkInstruction.CreateProfile;
     } & ParsedCreateProfileInstruction<TProgram>)
   | ({
-      instructionType: EchamberInstruction.Initialize;
+      instructionType: ForeverinkInstruction.Initialize;
     } & ParsedInitializeInstruction<TProgram>)
   | ({
-      instructionType: EchamberInstruction.ProposeProfileAuthority;
+      instructionType: ForeverinkInstruction.ProposeProfileAuthority;
     } & ParsedProposeProfileAuthorityInstruction<TProgram>)
   | ({
-      instructionType: EchamberInstruction.TransferAdmin;
+      instructionType: ForeverinkInstruction.TransferAdmin;
     } & ParsedTransferAdminInstruction<TProgram>)
   | ({
-      instructionType: EchamberInstruction.UpdateConfig;
+      instructionType: ForeverinkInstruction.UpdateCollection;
+    } & ParsedUpdateCollectionInstruction<TProgram>)
+  | ({
+      instructionType: ForeverinkInstruction.UpdateConfig;
     } & ParsedUpdateConfigInstruction<TProgram>)
   | ({
-      instructionType: EchamberInstruction.UpdateProfile;
+      instructionType: ForeverinkInstruction.UpdateProfile;
     } & ParsedUpdateProfileInstruction<TProgram>)
   | ({
-      instructionType: EchamberInstruction.WithdrawEarnings;
+      instructionType: ForeverinkInstruction.WithdrawEarnings;
     } & ParsedWithdrawEarningsInstruction<TProgram>);
 
-export function parseEchamberInstruction<TProgram extends string>(
+export function parseForeverinkInstruction<TProgram extends string>(
   instruction: Instruction<TProgram> & InstructionWithData<ReadonlyUint8Array>,
-): ParsedEchamberInstruction<TProgram> {
-  const instructionType = identifyEchamberInstruction(instruction);
+): ParsedForeverinkInstruction<TProgram> {
+  const instructionType = identifyForeverinkInstruction(instruction);
   switch (instructionType) {
-    case EchamberInstruction.AcceptProfileAuthority: {
+    case ForeverinkInstruction.AcceptProfileAuthority: {
       assertIsInstructionWithAccounts(instruction);
       return {
-        instructionType: EchamberInstruction.AcceptProfileAuthority,
+        instructionType: ForeverinkInstruction.AcceptProfileAuthority,
         ...parseAcceptProfileAuthorityInstruction(instruction),
       };
     }
-    case EchamberInstruction.CreatePost: {
+    case ForeverinkInstruction.CreatePost: {
       assertIsInstructionWithAccounts(instruction);
       return {
-        instructionType: EchamberInstruction.CreatePost,
+        instructionType: ForeverinkInstruction.CreatePost,
         ...parseCreatePostInstruction(instruction),
       };
     }
-    case EchamberInstruction.CreateProfile: {
+    case ForeverinkInstruction.CreateProfile: {
       assertIsInstructionWithAccounts(instruction);
       return {
-        instructionType: EchamberInstruction.CreateProfile,
+        instructionType: ForeverinkInstruction.CreateProfile,
         ...parseCreateProfileInstruction(instruction),
       };
     }
-    case EchamberInstruction.Initialize: {
+    case ForeverinkInstruction.Initialize: {
       assertIsInstructionWithAccounts(instruction);
       return {
-        instructionType: EchamberInstruction.Initialize,
+        instructionType: ForeverinkInstruction.Initialize,
         ...parseInitializeInstruction(instruction),
       };
     }
-    case EchamberInstruction.ProposeProfileAuthority: {
+    case ForeverinkInstruction.ProposeProfileAuthority: {
       assertIsInstructionWithAccounts(instruction);
       return {
-        instructionType: EchamberInstruction.ProposeProfileAuthority,
+        instructionType: ForeverinkInstruction.ProposeProfileAuthority,
         ...parseProposeProfileAuthorityInstruction(instruction),
       };
     }
-    case EchamberInstruction.TransferAdmin: {
+    case ForeverinkInstruction.TransferAdmin: {
       assertIsInstructionWithAccounts(instruction);
       return {
-        instructionType: EchamberInstruction.TransferAdmin,
+        instructionType: ForeverinkInstruction.TransferAdmin,
         ...parseTransferAdminInstruction(instruction),
       };
     }
-    case EchamberInstruction.UpdateConfig: {
+    case ForeverinkInstruction.UpdateCollection: {
       assertIsInstructionWithAccounts(instruction);
       return {
-        instructionType: EchamberInstruction.UpdateConfig,
+        instructionType: ForeverinkInstruction.UpdateCollection,
+        ...parseUpdateCollectionInstruction(instruction),
+      };
+    }
+    case ForeverinkInstruction.UpdateConfig: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: ForeverinkInstruction.UpdateConfig,
         ...parseUpdateConfigInstruction(instruction),
       };
     }
-    case EchamberInstruction.UpdateProfile: {
+    case ForeverinkInstruction.UpdateProfile: {
       assertIsInstructionWithAccounts(instruction);
       return {
-        instructionType: EchamberInstruction.UpdateProfile,
+        instructionType: ForeverinkInstruction.UpdateProfile,
         ...parseUpdateProfileInstruction(instruction),
       };
     }
-    case EchamberInstruction.WithdrawEarnings: {
+    case ForeverinkInstruction.WithdrawEarnings: {
       assertIsInstructionWithAccounts(instruction);
       return {
-        instructionType: EchamberInstruction.WithdrawEarnings,
+        instructionType: ForeverinkInstruction.WithdrawEarnings,
         ...parseWithdrawEarningsInstruction(instruction),
       };
     }
     default:
       throw new SolanaError(
         SOLANA_ERROR__PROGRAM_CLIENTS__UNRECOGNIZED_INSTRUCTION_TYPE,
-        { instructionType: instructionType as string, programName: "echamber" },
+        {
+          instructionType: instructionType as string,
+          programName: "foreverink",
+        },
       );
   }
 }
 
-export type EchamberPlugin = {
-  accounts: EchamberPluginAccounts;
-  instructions: EchamberPluginInstructions;
-  pdas: EchamberPluginPdas;
-  identifyAccount: typeof identifyEchamberAccount;
-  identifyInstruction: typeof identifyEchamberInstruction;
-  parseInstruction: typeof parseEchamberInstruction;
+export type ForeverinkPlugin = {
+  accounts: ForeverinkPluginAccounts;
+  instructions: ForeverinkPluginInstructions;
+  pdas: ForeverinkPluginPdas;
+  identifyAccount: typeof identifyForeverinkAccount;
+  identifyInstruction: typeof identifyForeverinkInstruction;
+  parseInstruction: typeof parseForeverinkInstruction;
 };
 
-export type EchamberPluginAccounts = {
+export type ForeverinkPluginAccounts = {
   config: ReturnType<typeof getConfigCodec> &
     SelfFetchFunctions<ConfigArgs, Config>;
   profile: ReturnType<typeof getProfileCodec> &
     SelfFetchFunctions<ProfileArgs, Profile>;
 };
 
-export type EchamberPluginInstructions = {
+export type ForeverinkPluginInstructions = {
   acceptProfileAuthority: (
     input: AcceptProfileAuthorityInput,
     config?: { programAddress?: Address | HasAddress },
@@ -451,6 +480,11 @@ export type EchamberPluginInstructions = {
     config?: { programAddress?: Address | HasAddress },
   ) => ReturnType<typeof getTransferAdminInstructionAsync> &
     SelfPlanAndSendFunctions;
+  updateCollection: (
+    input: UpdateCollectionAsyncInput,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getUpdateCollectionInstructionAsync> &
+    SelfPlanAndSendFunctions;
   updateConfig: (
     input: UpdateConfigAsyncInput,
     config?: { programAddress?: Address | HasAddress },
@@ -468,7 +502,7 @@ export type EchamberPluginInstructions = {
     SelfPlanAndSendFunctions;
 };
 
-export type EchamberPluginPdas = {
+export type ForeverinkPluginPdas = {
   config: typeof findConfigPda;
   coreAuthority: typeof findCoreAuthorityPda;
   eventAuthority: typeof findEventAuthorityPda;
@@ -476,20 +510,20 @@ export type EchamberPluginPdas = {
   collection: typeof findCollectionPda;
 };
 
-export type EchamberPluginRequirements = ClientWithRpc<
+export type ForeverinkPluginRequirements = ClientWithRpc<
   GetAccountInfoApi & GetMultipleAccountsApi
 > &
   ClientWithTransactionPlanning &
   ClientWithTransactionSending;
 
-export function echamberProgram(
+export function foreverinkProgram(
   config: { programAddress?: Address | HasAddress } = {},
 ) {
-  return <T extends EchamberPluginRequirements>(
+  return <T extends ForeverinkPluginRequirements>(
     client: T,
-  ): ExtendedClient<T, { echamber: EchamberPlugin }> => {
+  ): ExtendedClient<T, { foreverink: ForeverinkPlugin }> => {
     return extendClient(client, {
-      echamber: <EchamberPlugin>{
+      foreverink: <ForeverinkPlugin>{
         accounts: {
           config: addSelfFetchFunctions(client, getConfigCodec()),
           profile: addSelfFetchFunctions(client, getProfileCodec()),
@@ -539,6 +573,14 @@ export function echamberProgram(
             addSelfPlanAndSendFunctions(
               client,
               getTransferAdminInstructionAsync(input, {
+                programAddress:
+                  instructionConfig?.programAddress ?? config.programAddress,
+              }),
+            ),
+          updateCollection: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getUpdateCollectionInstructionAsync(input, {
                 programAddress:
                   instructionConfig?.programAddress ?? config.programAddress,
               }),
@@ -595,9 +637,9 @@ export function echamberProgram(
                 pdaConfig?.programAddress ?? config.programAddress,
             }),
         },
-        identifyAccount: identifyEchamberAccount,
-        identifyInstruction: identifyEchamberInstruction,
-        parseInstruction: parseEchamberInstruction,
+        identifyAccount: identifyForeverinkAccount,
+        identifyInstruction: identifyForeverinkInstruction,
+        parseInstruction: parseForeverinkInstruction,
       },
     });
   };

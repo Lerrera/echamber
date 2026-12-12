@@ -47,7 +47,7 @@ import {
   type ResolvedInstructionAccountMeta,
 } from "@solana/kit/program-client-core";
 import { findProfilePda } from "../pdas";
-import { ECHAMBER_PROGRAM_ADDRESS } from "../programs";
+import { FOREVERINK_PROGRAM_ADDRESS } from "../programs";
 
 export const CREATE_PROFILE_DISCRIMINATOR: ReadonlyUint8Array = new Uint8Array([
   225, 205, 234, 143, 17, 186, 50, 220,
@@ -60,7 +60,7 @@ export function getCreateProfileDiscriminatorBytes(): ReadonlyUint8Array {
 }
 
 export type CreateProfileInstruction<
-  TProgram extends string = typeof ECHAMBER_PROGRAM_ADDRESS,
+  TProgram extends string = typeof FOREVERINK_PROGRAM_ADDRESS,
   TAccountWallet extends string | AccountMeta<string> = string,
   TAccountProfile extends string | AccountMeta<string> = string,
   TAccountSystemProgram extends string | AccountMeta<string> =
@@ -141,7 +141,7 @@ export async function getCreateProfileInstructionAsync<
   TAccountWallet extends InstructionSignerInput,
   TAccountProfile extends InstructionAccountInput,
   TAccountSystemProgram extends InstructionAccountInput,
-  TProgramAddress extends Address = typeof ECHAMBER_PROGRAM_ADDRESS,
+  TProgramAddress extends Address = typeof FOREVERINK_PROGRAM_ADDRESS,
 >(
   input: CreateProfileAsyncInput<
     TAccountWallet,
@@ -170,7 +170,7 @@ export async function getCreateProfileInstructionAsync<
 > {
   // Program address.
   const programAddressInput =
-    config?.programAddress ?? ECHAMBER_PROGRAM_ADDRESS;
+    config?.programAddress ?? FOREVERINK_PROGRAM_ADDRESS;
   const programAddress =
     typeof programAddressInput === "string"
       ? programAddressInput
@@ -262,7 +262,7 @@ export function getCreateProfileInstruction<
   TAccountWallet extends InstructionSignerInput,
   TAccountProfile extends InstructionAccountInput,
   TAccountSystemProgram extends InstructionAccountInput,
-  TProgramAddress extends Address = typeof ECHAMBER_PROGRAM_ADDRESS,
+  TProgramAddress extends Address = typeof FOREVERINK_PROGRAM_ADDRESS,
 >(
   input: CreateProfileInput<
     TAccountWallet,
@@ -289,7 +289,7 @@ export function getCreateProfileInstruction<
 > {
   // Program address.
   const programAddressInput =
-    config?.programAddress ?? ECHAMBER_PROGRAM_ADDRESS;
+    config?.programAddress ?? FOREVERINK_PROGRAM_ADDRESS;
   const programAddress =
     typeof programAddressInput === "string"
       ? programAddressInput
@@ -354,7 +354,7 @@ export function getCreateProfileInstruction<
 }
 
 export type ParsedCreateProfileInstruction<
-  TProgram extends string = typeof ECHAMBER_PROGRAM_ADDRESS,
+  TProgram extends string = typeof FOREVERINK_PROGRAM_ADDRESS,
   TAccountMetas extends readonly AccountMeta[] = readonly AccountMeta[],
 > = {
   programAddress: Address<TProgram>;

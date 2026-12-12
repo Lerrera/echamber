@@ -1,4 +1,4 @@
-//! The accounts of the program. The layouts are the Anchor (Borsh) layouts in `idl/echamber.json`:
+//! The accounts of the program. The layouts are the Anchor (Borsh) layouts in `idl/foreverink.json`:
 //! an 8-byte discriminator, then the fields in order.
 
 use alloc::{string::String, vec::Vec};
@@ -7,11 +7,11 @@ use pinocchio::{error::ProgramError, AccountView, Address, ProgramResult};
 use crate::borsh::{Reader, Writer};
 use crate::checks::require_program_account;
 use crate::constants::*;
-use crate::error::EchamberError;
+use crate::error::ForeverinkError;
 use crate::ID;
 
 /// The account size of `Config`, as Anchor `InitSpace` calculated it.
-pub const CONFIG_SPACE: usize = 8 + 32 + 32 + 2 + 2 + (4 + MAX_RENDERER_URI_LEN) + 1 + 1 + 1 + 64;
+pub const CONFIG_SPACE: usize = 8 + 32 + 32 + 2 + 2 + (4 + MAX_URI_PREFIX_LEN) + 1 + 1 + 1 + 64;
 /// The account size of `Profile`, as Anchor `InitSpace` calculated it.
 pub const PROFILE_SPACE: usize =
     8 + 32 + 32 + (1 + 32) + (4 + MAX_DISPLAY_NAME_LEN) + (4 + MAX_BIO_LEN) + 8 + 8 + 1 + 32;
@@ -38,8 +38,10 @@ pub struct Config {
     /// The resale royalty. The program writes this value into the Royalties plugin of each new post.
     pub royalty_bps: u16,
     pub max_post_len: u16,
-    /// If this value is not empty, the Core `uri` of each post is `renderer_uri + post address`.
-    pub renderer_uri: String,
+    /// The start of the Core `uri` of a post with an image, for example "https://ardrive.net/".
+    /// The `uri` of such a post is `uri_prefix + base64url(image)`: an Arweave gateway URL of the
+    /// metadata JSON. An empty prefix turns post images off.
+    pub uri_prefix: String,
     pub bump: u8,
     pub core_authority_bump: u8,
     pub collection_bump: u8,
@@ -64,7 +66,7 @@ impl Config {
             collection: reader.address()?,
             royalty_bps: reader.u16()?,
             max_post_len: reader.u16()?,
-            renderer_uri: reader.string()?.into(),
+            uri_prefix: reader.string()?.into(),
             bump: reader.u8()?,
             core_authority_bump: reader.u8()?,
             collection_bump: reader.u8()?,
@@ -79,7 +81,7 @@ impl Config {
         out.put_address(&self.collection);
         out.put_u16(self.royalty_bps);
         out.put_u16(self.max_post_len);
-        out.put_str(self.renderer_uri.as_bytes());
+        out.put_str(self.uri_prefix.as_bytes());
         out.push(self.bump);
         out.push(self.core_authority_bump);
         out.push(self.collection_bump);
@@ -94,21 +96,21 @@ impl Config {
 
 pub fn validate_royalty(royalty_bps: u16) -> ProgramResult {
     if royalty_bps > MAX_ROYALTY_BPS {
-        return Err(EchamberError::InvalidRoyalty.into());
+        return Err(ForeverinkError::InvalidRoyalty.into());
     }
     Ok(())
 }
 
 pub fn validate_max_post_len(max_post_len: u16) -> ProgramResult {
     if max_post_len == 0 || max_post_len > MAX_POST_LEN {
-        return Err(EchamberError::InvalidMaxPostLen.into());
+        return Err(ForeverinkError::InvalidMaxPostLen.into());
     }
     Ok(())
 }
 
-pub fn validate_renderer_uri(renderer_uri: &str) -> ProgramResult {
-    if renderer_uri.len() > MAX_RENDERER_URI_LEN {
-        return Err(EchamberError::RendererUriTooLong.into());
+pub fn validate_uri_prefix(uri_prefix: &str) -> ProgramResult {
+    if uri_prefix.len() > MAX_URI_PREFIX_LEN {
+        return Err(ForeverinkError::UriPrefixTooLong.into());
     }
     Ok(())
 }
@@ -191,10 +193,10 @@ impl Profile {
 
 pub fn validate_profile_text(display_name: &str, bio: &str) -> ProgramResult {
     if display_name.len() > MAX_DISPLAY_NAME_LEN {
-        return Err(EchamberError::DisplayNameTooLong.into());
+        return Err(ForeverinkError::DisplayNameTooLong.into());
     }
     if bio.len() > MAX_BIO_LEN {
-        return Err(EchamberError::BioTooLong.into());
+        return Err(ForeverinkError::BioTooLong.into());
     }
     Ok(())
 }
@@ -234,7 +236,7 @@ mod tests {
             collection: COLLECTION_ADDRESS,
             royalty_bps: 500,
             max_post_len: 500,
-            renderer_uri: "https://example.com/p/".into(),
+            uri_prefix: "https://example.com/p/".into(),
             bump: CONFIG_BUMP,
             core_authority_bump: CORE_AUTHORITY_BUMP,
             collection_bump: COLLECTION_BUMP,

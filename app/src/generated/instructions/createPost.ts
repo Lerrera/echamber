@@ -14,6 +14,8 @@ import {
   fixEncoderSize,
   getBytesDecoder,
   getBytesEncoder,
+  getOptionDecoder,
+  getOptionEncoder,
   getStructDecoder,
   getStructEncoder,
   getU32Decoder,
@@ -32,6 +34,8 @@ import {
   type Instruction,
   type InstructionWithAccounts,
   type InstructionWithData,
+  type Option,
+  type OptionOrNullable,
   type ReadonlyAccount,
   type ReadonlyUint8Array,
   type WritableAccount,
@@ -50,7 +54,7 @@ import {
   findCoreAuthorityPda,
   findEventAuthorityPda,
 } from "../pdas";
-import { ECHAMBER_PROGRAM_ADDRESS } from "../programs";
+import { FOREVERINK_PROGRAM_ADDRESS } from "../programs";
 
 export const CREATE_POST_DISCRIMINATOR: ReadonlyUint8Array = new Uint8Array([
   123, 92, 184, 29, 231, 24, 15, 202,
@@ -61,7 +65,7 @@ export function getCreatePostDiscriminatorBytes(): ReadonlyUint8Array {
 }
 
 export type CreatePostInstruction<
-  TProgram extends string = typeof ECHAMBER_PROGRAM_ADDRESS,
+  TProgram extends string = typeof FOREVERINK_PROGRAM_ADDRESS,
   TAccountAuthor extends string | AccountMeta<string> = string,
   TAccountConfig extends string | AccountMeta<string> = string,
   TAccountProfile extends string | AccountMeta<string> = string,
@@ -121,15 +125,28 @@ export type CreatePostInstruction<
 export type CreatePostInstructionData = {
   discriminator: ReadonlyUint8Array;
   text: string;
+  /**
+   * The Arweave id of the metadata JSON of the post. `None` creates a post without an image.
+   * With an id, the Core `uri` is `config.uri_prefix + base64url(id)`.
+   */
+  image: Option<ReadonlyUint8Array>;
 };
 
-export type CreatePostInstructionDataArgs = { text: string };
+export type CreatePostInstructionDataArgs = {
+  text: string;
+  /**
+   * The Arweave id of the metadata JSON of the post. `None` creates a post without an image.
+   * With an id, the Core `uri` is `config.uri_prefix + base64url(id)`.
+   */
+  image: OptionOrNullable<ReadonlyUint8Array>;
+};
 
 export function getCreatePostInstructionDataEncoder(): Encoder<CreatePostInstructionDataArgs> {
   return transformEncoder(
     getStructEncoder([
       ["discriminator", fixEncoderSize(getBytesEncoder(), 8)],
       ["text", addEncoderSizePrefix(getUtf8Encoder(), getU32Encoder())],
+      ["image", getOptionEncoder(fixEncoderSize(getBytesEncoder(), 32))],
     ]),
     (value) => ({ ...value, discriminator: CREATE_POST_DISCRIMINATOR }),
   );
@@ -139,6 +156,7 @@ export function getCreatePostInstructionDataDecoder(): Decoder<CreatePostInstruc
   return getStructDecoder([
     ["discriminator", fixDecoderSize(getBytesDecoder(), 8)],
     ["text", addDecoderSizePrefix(getUtf8Decoder(), getU32Decoder())],
+    ["image", getOptionDecoder(fixDecoderSize(getBytesDecoder(), 32))],
   ]);
 }
 
@@ -185,6 +203,7 @@ export type CreatePostAsyncInput<
   eventAuthority?: TAccountEventAuthority;
   program: TAccountProgram;
   text: CreatePostInstructionDataArgs["text"];
+  image: CreatePostInstructionDataArgs["image"];
 };
 
 export async function getCreatePostInstructionAsync<
@@ -199,7 +218,7 @@ export async function getCreatePostInstructionAsync<
   TAccountMplCoreProgram extends InstructionAccountInput,
   TAccountEventAuthority extends InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput,
-  TProgramAddress extends Address = typeof ECHAMBER_PROGRAM_ADDRESS,
+  TProgramAddress extends Address = typeof FOREVERINK_PROGRAM_ADDRESS,
 >(
   input: CreatePostAsyncInput<
     TAccountAuthor,
@@ -268,7 +287,7 @@ export async function getCreatePostInstructionAsync<
 > {
   // Program address.
   const programAddressInput =
-    config?.programAddress ?? ECHAMBER_PROGRAM_ADDRESS;
+    config?.programAddress ?? FOREVERINK_PROGRAM_ADDRESS;
   const programAddress =
     typeof programAddressInput === "string"
       ? programAddressInput
@@ -450,6 +469,7 @@ export type CreatePostInput<
   eventAuthority: TAccountEventAuthority;
   program: TAccountProgram;
   text: CreatePostInstructionDataArgs["text"];
+  image: CreatePostInstructionDataArgs["image"];
 };
 
 export function getCreatePostInstruction<
@@ -464,7 +484,7 @@ export function getCreatePostInstruction<
   TAccountMplCoreProgram extends InstructionAccountInput,
   TAccountEventAuthority extends InstructionAccountInput,
   TAccountProgram extends InstructionAccountInput,
-  TProgramAddress extends Address = typeof ECHAMBER_PROGRAM_ADDRESS,
+  TProgramAddress extends Address = typeof FOREVERINK_PROGRAM_ADDRESS,
 >(
   input: CreatePostInput<
     TAccountAuthor,
@@ -531,7 +551,7 @@ export function getCreatePostInstruction<
 > {
   // Program address.
   const programAddressInput =
-    config?.programAddress ?? ECHAMBER_PROGRAM_ADDRESS;
+    config?.programAddress ?? FOREVERINK_PROGRAM_ADDRESS;
   const programAddress =
     typeof programAddressInput === "string"
       ? programAddressInput
@@ -668,7 +688,7 @@ export function getCreatePostInstruction<
 }
 
 export type ParsedCreatePostInstruction<
-  TProgram extends string = typeof ECHAMBER_PROGRAM_ADDRESS,
+  TProgram extends string = typeof FOREVERINK_PROGRAM_ADDRESS,
   TAccountMetas extends readonly AccountMeta[] = readonly AccountMeta[],
 > = {
   programAddress: Address<TProgram>;
@@ -717,7 +737,7 @@ export function parseCreatePostInstruction<
   };
   const getNextOptionalAccount = () => {
     const accountMeta = getNextAccount();
-    return accountMeta.address === ECHAMBER_PROGRAM_ADDRESS
+    return accountMeta.address === FOREVERINK_PROGRAM_ADDRESS
       ? undefined
       : accountMeta;
   };

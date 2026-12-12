@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the program, starts a local validator with echamber and Metaplex Core,
+# Builds the program, starts a local validator with foreverink and Metaplex Core,
 # and runs the end-to-end tests. The validator stops when the tests stop.
 #
 # The wallet in ANCHOR_WALLET (default: ~/.config/solana/id.json) is the upgrade authority
@@ -21,11 +21,11 @@ if [ ! -f "$WALLET" ]; then
   exit 1
 fi
 
-cargo-build-sbf --manifest-path programs/echamber/Cargo.toml
+cargo-build-sbf --manifest-path programs/foreverink/Cargo.toml
 
 solana-test-validator --reset --quiet --ledger test-ledger \
   --mint "$(solana-keygen pubkey "$WALLET")" \
-  --upgradeable-program "$PROGRAM_ID" target/deploy/echamber.so "$WALLET" \
+  --upgradeable-program "$PROGRAM_ID" target/deploy/foreverink.so "$WALLET" \
   --bpf-program "$MPL_CORE_ID" tests/fixtures/mpl_core.so >/dev/null 2>&1 &
 VALIDATOR_PID=$!
 trap 'kill "$VALIDATOR_PID" 2>/dev/null; wait "$VALIDATOR_PID" 2>/dev/null || true' EXIT

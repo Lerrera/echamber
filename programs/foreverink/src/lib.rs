@@ -1,4 +1,4 @@
-//! echamber: fully on-chain social posts on Solana, written with Pinocchio.
+//! foreverink: fully on-chain social posts on Solana, written with Pinocchio.
 //!
 //! Each post is a Metaplex Core asset in one collection.
 //! An immutable Attributes plugin keeps the post text on-chain.
@@ -7,7 +7,7 @@
 //!
 //! The program uses the Anchor wire format: 8-byte instruction, account, and event
 //! discriminators, Borsh data, Anchor error logs, and Anchor event CPIs.
-//! Thus, Anchor and Codama clients work from the IDL in `idl/echamber.json`.
+//! Thus, Anchor and Codama clients work from the IDL in `idl/foreverink.json`.
 //! When you change an instruction, an account, or an event, change the IDL too.
 
 // The crate uses `std`. A `no_std` crate that allocates does not link with the SBF toolchain,
@@ -50,6 +50,7 @@ pub fn process_instruction(
         IX_INITIALIZE => instructions::initialize::process(accounts, args),
         IX_UPDATE_CONFIG => instructions::admin::update_config(accounts, args),
         IX_TRANSFER_ADMIN => instructions::admin::transfer_admin(accounts),
+        IX_UPDATE_COLLECTION => instructions::admin::update_collection(accounts, args),
         IX_CREATE_PROFILE => instructions::profile::create_profile(accounts, args),
         IX_UPDATE_PROFILE => instructions::profile::update_profile(accounts, args),
         IX_PROPOSE_PROFILE_AUTHORITY => {

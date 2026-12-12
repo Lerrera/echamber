@@ -7,8 +7,8 @@ use crate::ID;
 pub const SYSTEM_PROGRAM_ID: Address = Address::new_from_array([0; 32]);
 /// CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d
 pub const MPL_CORE_ID: Address = Address::new_from_array([
-    175, 84, 171, 16, 189, 151, 165, 66, 160, 158, 247, 179, 152, 137, 221, 12, 211, 148, 164,
-    204, 233, 223, 166, 205, 201, 126, 190, 45, 35, 91, 167, 72,
+    175, 84, 171, 16, 189, 151, 165, 66, 160, 158, 247, 179, 152, 137, 221, 12, 211, 148, 164, 204,
+    233, 223, 166, 205, 201, 126, 190, 45, 35, 91, 167, 72,
 ]);
 /// BPFLoaderUpgradeab1e11111111111111111111111
 pub const BPF_LOADER_UPGRADEABLE_ID: Address = Address::new_from_array([
@@ -53,7 +53,7 @@ pub const MAX_ROYALTY_BPS: u16 = 1_000;
 pub const MAX_POST_LEN: u16 = 500;
 pub const MAX_DISPLAY_NAME_LEN: usize = 32;
 pub const MAX_BIO_LEN: usize = 160;
-pub const MAX_RENDERER_URI_LEN: usize = 100;
+pub const MAX_URI_PREFIX_LEN: usize = 100;
 pub const MAX_COLLECTION_NAME_LEN: usize = 64;
 pub const MAX_COLLECTION_URI_LEN: usize = 200;
 /// The program copies this number of characters from the post text into the Core `name` field.
@@ -62,7 +62,7 @@ pub const POST_NAME_MAX_CHARS: usize = 32;
 // ---------------------------------------------------------------- Anchor wire format
 // Anchor calculates each discriminator as the first 8 bytes of a SHA-256 hash.
 // Instructions use "global:<name>", accounts use "account:<Name>", and events use "event:<Name>".
-// The values must agree with `idl/echamber.json`.
+// The values must agree with `idl/foreverink.json`.
 
 pub const IX_INITIALIZE: [u8; 8] = [175, 175, 109, 31, 13, 152, 155, 237];
 pub const IX_UPDATE_CONFIG: [u8; 8] = [29, 158, 252, 191, 10, 83, 219, 99];
@@ -73,14 +73,14 @@ pub const IX_PROPOSE_PROFILE_AUTHORITY: [u8; 8] = [161, 177, 40, 209, 124, 110, 
 pub const IX_ACCEPT_PROFILE_AUTHORITY: [u8; 8] = [133, 15, 209, 177, 197, 182, 10, 117];
 pub const IX_WITHDRAW_EARNINGS: [u8; 8] = [6, 132, 233, 254, 241, 87, 247, 185];
 pub const IX_CREATE_POST: [u8; 8] = [123, 92, 184, 29, 231, 24, 15, 202];
+pub const IX_UPDATE_COLLECTION: [u8; 8] = [97, 70, 36, 49, 138, 12, 199, 239];
 
 pub const CONFIG_DISCRIMINATOR: [u8; 8] = [155, 12, 170, 224, 30, 250, 204, 130];
 pub const PROFILE_DISCRIMINATOR: [u8; 8] = [184, 101, 165, 188, 95, 63, 127, 188];
 
 pub const POST_CREATED_DISCRIMINATOR: [u8; 8] = [209, 178, 232, 24, 158, 92, 77, 227];
 pub const PROFILE_CREATED_DISCRIMINATOR: [u8; 8] = [134, 233, 199, 153, 77, 206, 128, 94];
-pub const PROFILE_AUTHORITY_CHANGED_DISCRIMINATOR: [u8; 8] =
-    [215, 195, 251, 148, 3, 119, 223, 176];
+pub const PROFILE_AUTHORITY_CHANGED_DISCRIMINATOR: [u8; 8] = [215, 195, 251, 148, 3, 119, 223, 176];
 
 /// The first 8 bytes of the instruction data of an Anchor event CPI (0x1d9acb512ea545e4, LE).
 pub const EVENT_IX_TAG_LE: [u8; 8] = [0xe4, 0x45, 0xa5, 0x2e, 0x51, 0xcb, 0x9a, 0x1d];
@@ -96,8 +96,14 @@ mod tests {
     #[test]
     fn fixed_pdas_are_canonical() {
         assert_eq!(canonical(CONFIG_SEED), (CONFIG_ADDRESS, CONFIG_BUMP));
-        assert_eq!(canonical(CORE_AUTHORITY_SEED), (CORE_AUTHORITY_ADDRESS, CORE_AUTHORITY_BUMP));
-        assert_eq!(canonical(COLLECTION_SEED), (COLLECTION_ADDRESS, COLLECTION_BUMP));
+        assert_eq!(
+            canonical(CORE_AUTHORITY_SEED),
+            (CORE_AUTHORITY_ADDRESS, CORE_AUTHORITY_BUMP)
+        );
+        assert_eq!(
+            canonical(COLLECTION_SEED),
+            (COLLECTION_ADDRESS, COLLECTION_BUMP)
+        );
         assert_eq!(
             canonical(EVENT_AUTHORITY_SEED),
             (EVENT_AUTHORITY_ADDRESS, EVENT_AUTHORITY_BUMP)

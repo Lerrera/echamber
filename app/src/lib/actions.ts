@@ -1,9 +1,9 @@
-// Builds and sends the echamber transactions. The functions accept any Kit client that has
+// Builds and sends the foreverink transactions. The functions accept any Kit client that has
 // an RPC, an identity, and transaction sending. The app uses a wallet client.
 // The smoke test uses a keypair client.
 import type { Address, Instruction, TransactionSigner } from "@solana/kit";
 import {
-  ECHAMBER_PROGRAM_ADDRESS,
+  FOREVERINK_PROGRAM_ADDRESS,
   fetchProfile,
   getAcceptProfileAuthorityInstruction,
   getCreatePostInstructionAsync,
@@ -14,10 +14,10 @@ import {
 } from "../generated";
 import { postAddress } from "./addresses";
 import { getCoreBurnInstruction, getCoreTransferInstruction } from "./core";
-import { fetchEchamberConfig, type EchamberRpc } from "./feed";
+import { fetchForeverinkConfig, type ForeverinkRpc } from "./feed";
 
-export type EchamberClient = {
-  rpc: EchamberRpc;
+export type ForeverinkClient = {
+  rpc: ForeverinkRpc;
   identity: TransactionSigner;
   sendTransaction(
     instructions: readonly Instruction[],
@@ -25,7 +25,7 @@ export type EchamberClient = {
   ): Promise<unknown>;
 };
 
-export async function createProfile(client: EchamberClient, displayName: string, bio: string) {
+export async function createProfile(client: ForeverinkClient, displayName: string, bio: string) {
   const instruction = await getCreateProfileInstructionAsync({
     wallet: client.identity,
     displayName,
@@ -36,7 +36,7 @@ export async function createProfile(client: EchamberClient, displayName: string,
 
 /** Changes the display name and the bio of a profile. `null` keeps the current value. */
 export async function updateProfile(
-  client: EchamberClient,
+  client: ForeverinkClient,
   profile: Address,
   changes: { displayName: string | null; bio: string | null },
 ) {
@@ -49,31 +49,45 @@ export async function updateProfile(
   await client.sendTransaction([instruction]);
 }
 
-/** Creates a post and returns its address. Give `parent` to create a reply. */
+/**
+ * Makes the image of a post before the mint and returns the Arweave id of its metadata JSON.
+ * `prefix` is the gateway in the config. Return `null` to post without an image.
+ */
+export type PrepareImage = (post: Address, prefix: string) => Promise<Uint8Array | null>;
+
+/**
+ * Creates a post and returns its address. Give `parent` to create a reply.
+ * Give `prepareImage` to add an image. The config must have a URI prefix, or the post has none.
+ */
 export async function createPost(
-  client: EchamberClient,
-  input: { profile: Address; text: string; parent?: Address | null },
+  client: ForeverinkClient,
+  input: { profile: Address; text: string; parent?: Address | null; prepareImage?: PrepareImage },
 ): Promise<Address> {
   const [config, profile] = await Promise.all([
-    fetchEchamberConfig(client.rpc),
+    fetchForeverinkConfig(client.rpc),
     fetchProfile(client.rpc, input.profile),
   ]);
   const post = await postAddress(input.profile, profile.data.postCount);
+  const image =
+    input.prepareImage && config.uriPrefix
+      ? await input.prepareImage(post, config.uriPrefix)
+      : null;
   const instruction = await getCreatePostInstructionAsync({
     author: client.identity,
     profile: input.profile,
     post,
     collection: config.collection,
     parent: input.parent ?? undefined,
-    program: ECHAMBER_PROGRAM_ADDRESS,
+    program: FOREVERINK_PROGRAM_ADDRESS,
     text: input.text,
+    image,
   });
   await client.sendTransaction([instruction]);
   return post;
 }
 
 /** Withdraws all author earnings (resale royalties) above the rent-exempt minimum. */
-export async function withdrawEarnings(client: EchamberClient, profile: Address) {
+export async function withdrawEarnings(client: ForeverinkClient, profile: Address) {
   const instruction = getWithdrawEarningsInstruction({
     authority: client.identity,
     profile,
@@ -84,7 +98,7 @@ export async function withdrawEarnings(client: EchamberClient, profile: Address)
 
 /** Step 1 to move a profile to a different wallet. `null` cancels the proposal. */
 export async function proposeProfileAuthority(
-  client: EchamberClient,
+  client: ForeverinkClient,
   profile: Address,
   newAuthority: Address | null,
 ) {
@@ -97,7 +111,7 @@ export async function proposeProfileAuthority(
 }
 
 /** Step 2: the new wallet takes control of the profile. */
-export async function acceptProfileAuthority(client: EchamberClient, profile: Address) {
+export async function acceptProfileAuthority(client: ForeverinkClient, profile: Address) {
   const instruction = getAcceptProfileAuthorityInstruction({
     newAuthority: client.identity,
     profile,
@@ -105,8 +119,8 @@ export async function acceptProfileAuthority(client: EchamberClient, profile: Ad
   await client.sendTransaction([instruction]);
 }
 
-export async function transferPost(client: EchamberClient, post: Address, newOwner: Address) {
-  const config = await fetchEchamberConfig(client.rpc);
+export async function transferPost(client: ForeverinkClient, post: Address, newOwner: Address) {
+  const config = await fetchForeverinkConfig(client.rpc);
   const instruction = getCoreTransferInstruction({
     asset: post,
     collection: config.collection,
@@ -116,8 +130,8 @@ export async function transferPost(client: EchamberClient, post: Address, newOwn
   await client.sendTransaction([instruction]);
 }
 
-export async function burnPost(client: EchamberClient, post: Address) {
-  const config = await fetchEchamberConfig(client.rpc);
+export async function burnPost(client: ForeverinkClient, post: Address) {
+  const config = await fetchForeverinkConfig(client.rpc);
   const instruction = getCoreBurnInstruction({
     asset: post,
     collection: config.collection,

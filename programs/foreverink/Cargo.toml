@@ -1,5 +1,5 @@
 [package]
-name = "echamber"
+name = "foreverink"
 version = "0.1.0"
 description = "A permanent public ledger of posts as Metaplex Core assets"
 license = "Apache-2.0"
@@ -8,7 +8,7 @@ edition = "2021"
 [lib]
 # Only `cdylib`. A second crate type turns off link-time optimization and makes the program larger.
 crate-type = ["cdylib"]
-name = "echamber"
+name = "foreverink"
 
 [dependencies]
 # The `cpi` feature adds cross-program invocations.

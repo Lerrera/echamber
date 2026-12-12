@@ -1,5 +1,5 @@
-// Generates the typed Kit client for the echamber program from the Anchor IDL.
-// The IDL in idl/echamber.json describes the program. Run: npm run codegen
+// Generates the typed Kit client for the foreverink program from the Anchor IDL.
+// The IDL in idl/foreverink.json describes the program. Run: npm run codegen
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,7 +8,7 @@ import { rootNodeFromAnchor } from "@codama/nodes-from-anchor";
 import { renderVisitor } from "@codama/renderers-js";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const idlPath = resolve(appDir, "../idl/echamber.json");
+const idlPath = resolve(appDir, "../idl/foreverink.json");
 const idl = JSON.parse(readFileSync(idlPath, "utf8"));
 
 const codama = createFromRoot(rootNodeFromAnchor(idl));

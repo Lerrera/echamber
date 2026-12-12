@@ -7,7 +7,7 @@ import {
   proposeProfileAuthority,
   shortAddress,
   withdrawEarnings,
-  type EchamberRpc,
+  type ForeverinkRpc,
   type Post,
   type ProfileEntry,
 } from "../lib";
@@ -16,7 +16,7 @@ import { Skeleton } from "./Skeleton";
 
 type ProfilePageProps = {
   profile: ProfileEntry;
-  rpc: EchamberRpc;
+  rpc: ForeverinkRpc;
   isMine: boolean;
   tx: TransactionRunner;
   refreshKey: unknown;

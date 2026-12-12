@@ -1,12 +1,24 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Address } from "@solana/kit";
 import type { TransactionRunner } from "../hooks";
+import type { ImageStage } from "../image/post-image";
 import { createPost, utf8Length, type ProfileEntry } from "../lib";
 import { estimatePostCost, formatCost, volumeOf } from "../ui";
 
+const STAGE_LABELS: Record<ImageStage, string> = {
+  drawing: "Drawing the image…",
+  uploading: "Uploading the image to Arweave…",
+  waiting: "Waiting for the Arweave gateway…",
+};
+
 type ComposeProps = {
-  profile: ProfileEntry;
+  /** The profile of the author. Null shows the box, but the post button stays off. */
+  profile: ProfileEntry | null;
+  /** Tells the user why the post button is off. Shows only while `profile` is null. */
+  blockedHint?: string;
   maxBytes: number;
+  /** True if the config has a URI prefix. Then each post gets an image on Arweave. */
+  withImage: boolean;
   /** The parent post of a reply. */
   replyTo: Address | null;
   tx: TransactionRunner;
@@ -18,14 +30,26 @@ type ComposeProps = {
 /**
  * The text box for a new post or a reply.
  * The text gets smaller while it gets longer, the same as in the feed.
+ * Without a profile, the user can type, but cannot post. The text stays while the user connects.
  */
-export function Compose({ profile, maxBytes, replyTo, tx, onPosted, autoFocus }: ComposeProps) {
+export function Compose({
+  profile,
+  blockedHint,
+  maxBytes,
+  withImage,
+  replyTo,
+  tx,
+  onPosted,
+  autoFocus,
+}: ComposeProps) {
   const [text, setText] = useState("");
+  const [preview, setPreview] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
   const bytes = utf8Length(text);
   const over = bytes > maxBytes;
   const empty = text.trim().length === 0;
-  const cost = estimatePostCost(text || " ", replyTo !== null);
+  const blocked = profile === null;
+  const cost = estimatePostCost(text || " ", replyTo !== null, withImage);
 
   // Grow the box with the text.
   useLayoutEffect(() => {
@@ -36,10 +60,29 @@ export function Compose({ profile, maxBytes, replyTo, tx, onPosted, autoFocus }:
   }, [text]);
 
   const submit = async () => {
-    if (empty || over || tx.pending) return;
+    if (!profile || empty || over || tx.pending) return;
     const post = await tx.run(
       { pending: replyTo ? "Replying…" : "Posting…", done: replyTo ? "Reply posted." : "Posted." },
-      (client) => createPost(client, { profile: profile.address, text, parent: replyTo }),
+      (client, step) =>
+        createPost(client, {
+          profile: profile.address,
+          text,
+          parent: replyTo,
+          prepareImage: withImage
+            ? async (post, prefix) => {
+                // The renderer is large. Load it only when the user posts.
+                const { preparePostImage } = await import("../image/post-image");
+                const id = await preparePostImage({
+                  text,
+                  post,
+                  prefix,
+                  onStage: (stage) => step(STAGE_LABELS[stage]),
+                });
+                step(null);
+                return id;
+              }
+            : undefined,
+        }),
     );
     if (post) {
       setText("");
@@ -75,13 +118,74 @@ export function Compose({ profile, maxBytes, replyTo, tx, onPosted, autoFocus }:
           <span className={over ? "count over" : "count"} aria-live="polite">
             {bytes}/{maxBytes} bytes
           </span>
-          <span className="hint compose-hint">No edits. Only burns.</span>
-          <button type="submit" className="button primary" disabled={empty || over || tx.pending}>
+          <span className="hint compose-hint">
+            {blocked ? (blockedHint ?? "Connect a wallet to post.") : "No edits. Only burns."}
+          </span>
+          {withImage && !empty && (
+            <button
+              type="button"
+              className="text-button compose-preview-toggle"
+              aria-expanded={preview}
+              onClick={() => setPreview(!preview)}
+            >
+              {preview ? "Hide image" : "Image"}
+            </button>
+          )}
+          <button
+            type="submit"
+            className="button primary"
+            disabled={blocked || empty || over || tx.pending}
+          >
             {replyTo ? "Reply" : "Post"}
             {cost !== null && <span className="price">{formatCost(cost)}</span>}
           </button>
         </div>
+        {withImage && preview && !empty && <ImagePreview text={text} />}
       </div>
     </form>
+  );
+}
+
+/**
+ * Shows the exact image that wallets will show for the post. The image updates a short time
+ * after the user stops typing.
+ */
+function ImagePreview({ text }: { text: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    let created: string | null = null;
+    const timer = setTimeout(async () => {
+      try {
+        const { renderPostImage } = await import("../image/render");
+        const png = await renderPostImage(text);
+        if (cancelled) return;
+        created = URL.createObjectURL(new Blob([png as BlobPart], { type: "image/png" }));
+        setUrl(created);
+        setFailed(false);
+      } catch {
+        if (!cancelled) setFailed(true);
+      }
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      if (created) URL.revokeObjectURL(created);
+    };
+  }, [text]);
+
+  return (
+    <figure className="compose-preview">
+      {url ? (
+        <img src={url} alt="The image of the post in wallets" width={240} height={240} />
+      ) : (
+        <span className="compose-preview-empty">{failed ? "No preview." : "Drawing…"}</span>
+      )}
+      <figcaption className="hint">
+        Wallets show this image. It goes to Arweave with the post, and the text stays on-chain.
+      </figcaption>
+    </figure>
   );
 }

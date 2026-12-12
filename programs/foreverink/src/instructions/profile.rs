@@ -8,7 +8,7 @@ use pinocchio::{
 use crate::borsh::Reader;
 use crate::checks::*;
 use crate::constants::*;
-use crate::error::EchamberError;
+use crate::error::ForeverinkError;
 use crate::events::{emit_log, profile_authority_changed, profile_created};
 use crate::state::*;
 use crate::ID;
@@ -38,7 +38,11 @@ pub fn create_profile(accounts: &mut [AccountView], args: &[u8]) -> ProgramResul
         wallet,
         profile,
         PROFILE_SPACE,
-        &[Seed::from(PROFILE_SEED), Seed::from(wallet.address().as_ref()), Seed::from(&bump_seed)],
+        &[
+            Seed::from(PROFILE_SEED),
+            Seed::from(wallet.address().as_ref()),
+            Seed::from(&bump_seed),
+        ],
     )?;
     Profile {
         creator: *wallet.address(),
@@ -58,12 +62,15 @@ pub fn create_profile(accounts: &mut [AccountView], args: &[u8]) -> ProgramResul
 }
 
 /// Loads a profile and checks that the signer is its current authority.
-fn load_own_profile(authority: &AccountView, profile: &AccountView) -> Result<Profile, ProgramError> {
+fn load_own_profile(
+    authority: &AccountView,
+    profile: &AccountView,
+) -> Result<Profile, ProgramError> {
     require_signer(authority)?;
     require_writable(profile)?;
     let state = Profile::load(profile)?;
     if state.authority != *authority.address() {
-        return Err(EchamberError::Unauthorized.into());
+        return Err(ForeverinkError::Unauthorized.into());
     }
     Ok(state)
 }
@@ -117,7 +124,7 @@ pub fn accept_profile_authority(accounts: &mut [AccountView]) -> ProgramResult {
     require_writable(profile)?;
     let mut state = Profile::load(profile)?;
     if state.pending_authority != Some(*new_authority.address()) {
-        return Err(EchamberError::NoPendingAuthority.into());
+        return Err(ForeverinkError::NoPendingAuthority.into());
     }
     let old_authority = state.authority;
     state.authority = *new_authority.address();
@@ -150,10 +157,12 @@ pub fn withdraw_earnings(accounts: &mut [AccountView], args: &[u8]) -> ProgramRe
     let available = profile.lamports().saturating_sub(rent_minimum);
     let amount = amount.unwrap_or(available);
     if amount == 0 || amount > available {
-        return Err(EchamberError::NothingToWithdraw.into());
+        return Err(ForeverinkError::NothingToWithdraw.into());
     }
-    let new_authority_balance =
-        authority.lamports().checked_add(amount).ok_or(EchamberError::MathOverflow)?;
+    let new_authority_balance = authority
+        .lamports()
+        .checked_add(amount)
+        .ok_or(ForeverinkError::MathOverflow)?;
     // The program owns the profile. Thus, it can take lamports from it without a CPI.
     profile.set_lamports(profile.lamports() - amount);
     authority.set_lamports(new_authority_balance);

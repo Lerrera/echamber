@@ -20,11 +20,17 @@ fn account_error() -> ProgramError {
 
 impl<'a> Reader<'a> {
     pub fn instruction(data: &'a [u8]) -> Self {
-        Self { data, error: instruction_error }
+        Self {
+            data,
+            error: instruction_error,
+        }
     }
 
     pub fn account(data: &'a [u8]) -> Self {
-        Self { data, error: account_error }
+        Self {
+            data,
+            error: account_error,
+        }
     }
 
     fn take(&mut self, len: usize) -> Result<&'a [u8], ProgramError> {
@@ -41,6 +47,11 @@ impl<'a> Reader<'a> {
         let mut array = [0u8; N];
         array.copy_from_slice(bytes);
         Ok(array)
+    }
+
+    /// Returns true if all data is read. Optional arguments at the end can be missing.
+    pub fn is_empty(&self) -> bool {
+        self.data.is_empty()
     }
 
     pub fn u8(&mut self) -> Result<u8, ProgramError> {
@@ -88,19 +99,43 @@ impl<'a> Reader<'a> {
     }
 
     pub fn option_u16(&mut self) -> Result<Option<u16>, ProgramError> {
-        Ok(if self.option_tag()? { Some(self.u16()?) } else { None })
+        Ok(if self.option_tag()? {
+            Some(self.u16()?)
+        } else {
+            None
+        })
     }
 
     pub fn option_u64(&mut self) -> Result<Option<u64>, ProgramError> {
-        Ok(if self.option_tag()? { Some(self.u64()?) } else { None })
+        Ok(if self.option_tag()? {
+            Some(self.u64()?)
+        } else {
+            None
+        })
     }
 
     pub fn option_address(&mut self) -> Result<Option<Address>, ProgramError> {
-        Ok(if self.option_tag()? { Some(self.address()?) } else { None })
+        Ok(if self.option_tag()? {
+            Some(self.address()?)
+        } else {
+            None
+        })
+    }
+
+    pub fn option_bytes<const N: usize>(&mut self) -> Result<Option<[u8; N]>, ProgramError> {
+        Ok(if self.option_tag()? {
+            Some(self.bytes()?)
+        } else {
+            None
+        })
     }
 
     pub fn option_string(&mut self) -> Result<Option<&'a str>, ProgramError> {
-        Ok(if self.option_tag()? { Some(self.string()?) } else { None })
+        Ok(if self.option_tag()? {
+            Some(self.string()?)
+        } else {
+            None
+        })
     }
 }
 
@@ -188,10 +223,18 @@ mod tests {
 
     #[test]
     fn rejects_bad_data() {
-        assert_eq!(Reader::instruction(&[1]).u16(), Err(ProgramError::InvalidInstructionData));
-        assert_eq!(Reader::account(&[1]).u16(), Err(ProgramError::InvalidAccountData));
+        assert_eq!(
+            Reader::instruction(&[1]).u16(),
+            Err(ProgramError::InvalidInstructionData)
+        );
+        assert_eq!(
+            Reader::account(&[1]).u16(),
+            Err(ProgramError::InvalidAccountData)
+        );
         // The length says 5 bytes, but only 2 follow.
-        assert!(Reader::instruction(&[5, 0, 0, 0, b'a', b'b']).string().is_err());
+        assert!(Reader::instruction(&[5, 0, 0, 0, b'a', b'b'])
+            .string()
+            .is_err());
         // Invalid UTF-8.
         assert!(Reader::instruction(&[1, 0, 0, 0, 0xff]).string().is_err());
         // An Option tag must be 0 or 1.

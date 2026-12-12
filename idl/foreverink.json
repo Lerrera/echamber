@@ -1,10 +1,10 @@
 {
   "address": "A6oghkdCr626usr2VaC3qfeGkRemefNURZDogr3F39JU",
   "metadata": {
-    "name": "echamber",
+    "name": "foreverink",
     "version": "0.1.0",
     "spec": "0.1.0",
-    "description": "Fully on-chain social posts as Metaplex Core assets, with paid likes"
+    "description": "A permanent public ledger of posts on Solana, as Metaplex Core assets"
   },
   "instructions": [
     {
@@ -222,8 +222,24 @@
         {
           "name": "text",
           "type": "string"
+        },
+        {
+          "name": "image",
+          "docs": [
+            "The Arweave id of the metadata JSON of the post. `None` creates a post without an image.",
+            "With an id, the Core `uri` is `config.uri_prefix + base64url(id)`."
+          ],
+          "type": {
+            "option": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
         }
-      ]
+      ],
+      "docs": []
     },
     {
       "name": "create_profile",
@@ -498,6 +514,108 @@
       "args": []
     },
     {
+      "name": "update_collection",
+      "docs": [
+        "Changes the name, the uri, or both, of the post collection. `None` keeps the current value."
+      ],
+      "discriminator": [
+        97,
+        70,
+        36,
+        49,
+        138,
+        12,
+        199,
+        239
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "docs": [
+            "Pays the extra rent when the collection account grows."
+          ],
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "collection",
+          "writable": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "core_authority",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  114,
+                  101,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "mpl_core_program",
+          "address": "CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d"
+        }
+      ],
+      "args": [
+        {
+          "name": "name",
+          "type": {
+            "option": "string"
+          }
+        },
+        {
+          "name": "uri",
+          "type": {
+            "option": "string"
+          }
+        }
+      ]
+    },
+    {
       "name": "update_config",
       "discriminator": [
         29,
@@ -753,8 +871,8 @@
     },
     {
       "code": 6003,
-      "name": "RendererUriTooLong",
-      "msg": "Renderer URI is too long"
+      "name": "UriPrefixTooLong",
+      "msg": "URI prefix is too long"
     },
     {
       "code": 6004,
@@ -800,6 +918,11 @@
       "code": 6012,
       "name": "MathOverflow",
       "msg": "Arithmetic overflow"
+    },
+    {
+      "code": 6013,
+      "name": "NoUriPrefix",
+      "msg": "Post images are off: the URI prefix is empty"
     }
   ],
   "types": [
@@ -835,10 +958,10 @@
             "type": "u16"
           },
           {
-            "name": "renderer_uri",
+            "name": "uri_prefix",
             "docs": [
-              "If this value is not empty, the Core `uri` of each post is `renderer_uri + post address`.",
-              "Wallets use the URI only for display."
+              "The start of the Core `uri` of a post with an image, for example \"https://ardrive.net/\".",
+              "The `uri` of such a post is `uri_prefix + base64url(image)`. An empty prefix turns post images off."
             ],
             "type": "string"
           },
@@ -884,8 +1007,12 @@
             "type": "u16"
           },
           {
-            "name": "renderer_uri",
-            "type": "string"
+            "name": "uri_prefix",
+            "type": "string",
+            "docs": [
+              "The start of the Core `uri` of a post with an image, for example \"https://ardrive.net/\".",
+              "The `uri` of such a post is `uri_prefix + base64url(image)`. An empty prefix turns post images off."
+            ]
           },
           {
             "name": "collection_name",
@@ -1064,10 +1191,14 @@
             }
           },
           {
-            "name": "renderer_uri",
+            "name": "uri_prefix",
             "type": {
               "option": "string"
-            }
+            },
+            "docs": [
+              "The start of the Core `uri` of a post with an image, for example \"https://ardrive.net/\".",
+              "The `uri` of such a post is `uri_prefix + base64url(image)`. An empty prefix turns post images off."
+            ]
           }
         ]
       }

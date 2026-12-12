@@ -12,7 +12,7 @@ import { ProfilePage } from "./components/ProfilePage";
 import { Skeleton } from "./components/Skeleton";
 import { Toast } from "./components/Toast";
 import { TopBar } from "./components/TopBar";
-import { useEchamberData, useNow, useThread, useTransaction } from "./hooks";
+import { useForeverinkData, useNow, useThread, useTransaction } from "./hooks";
 import { acceptProfileAuthority, shortAddress, type Post, type ProfileEntry } from "./lib";
 import { goBack, useRoute } from "./route";
 
@@ -23,7 +23,7 @@ export function App() {
   const client = useClient<AppClient>();
   const connected = useConnectedWallet(client);
   const wallet = connected ? address(connected.account.address) : null;
-  const { data, loading, error, refresh, byAddress, mine, pending } = useEchamberData(
+  const { data, loading, error, refresh, byAddress, mine, pending } = useForeverinkData(
     client.rpc,
     wallet,
   );
@@ -83,6 +83,7 @@ export function App() {
   };
 
   const maxBytes = data?.config.maxPostLen ?? 500;
+  const withImage = Boolean(data?.config.uriPrefix);
 
   let content: ReactNode;
   switch (route.kind) {
@@ -91,9 +92,15 @@ export function App() {
     case "missing": {
       const bag = route.kind === "bag";
       const posts = bag ? feed.filter((post) => post.owner === wallet) : feed;
+      const composeHint = !wallet
+        ? "Connect a wallet to post."
+        : !data
+          ? "Loading your profile…"
+          : pending.length > 0
+            ? "Accept the profile move above to post."
+            : "Pick a name above to post.";
       content = (
         <>
-          {!wallet && <Intro />}
           {pending.map((profile) => (
             <PendingMove key={profile.address} profile={profile} tx={tx} />
           ))}
@@ -107,15 +114,16 @@ export function App() {
               <ProfileForm tx={tx} />
             </section>
           )}
-          {mine && (
-            <Compose
-              profile={mine}
-              maxBytes={maxBytes}
-              replyTo={null}
-              tx={tx}
-              onPosted={setFresh}
-            />
-          )}
+          {/* Always one box in the same place, so that a draft stays while the user connects. */}
+          <Compose
+            profile={mine}
+            blockedHint={composeHint}
+            maxBytes={maxBytes}
+            withImage={withImage}
+            replyTo={null}
+            tx={tx}
+            onPosted={setFresh}
+          />
 
           <nav className="tabs" aria-label="Lists">
             <a href="#/" aria-current={bag ? undefined : "page"}>
@@ -174,6 +182,7 @@ export function App() {
               <Compose
                 profile={mine}
                 maxBytes={maxBytes}
+                withImage={withImage}
                 replyTo={route.address}
                 tx={tx}
                 onPosted={setFresh}
@@ -221,19 +230,6 @@ export function App() {
       <main className="page">{content}</main>
       <Toast status={tx.status} onDismiss={tx.dismiss} />
     </>
-  );
-}
-
-/** The first thing a visitor without a wallet sees. */
-function Intro() {
-  return (
-    <p className="intro">
-      Every post here is an NFT on Solana. The text lives on-chain, not on a server. Nobody can edit
-      it. Hold it, sell it, or burn it. Connect a wallet to post.{" "}
-      <a className="text-link" href="#/about/how-it-works">
-        How it works
-      </a>
-    </p>
   );
 }
 

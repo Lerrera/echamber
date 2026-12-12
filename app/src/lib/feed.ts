@@ -12,7 +12,7 @@ import {
   type SolanaRpcApi,
 } from "@solana/kit";
 import {
-  ECHAMBER_PROGRAM_ADDRESS,
+  FOREVERINK_PROGRAM_ADDRESS,
   PROFILE_DISCRIMINATOR,
   fetchConfig,
   getProfileDecoder,
@@ -22,7 +22,7 @@ import {
 import { configAddress, postAddress } from "./addresses";
 import { decodeCoreAsset } from "./core";
 
-export type EchamberRpc = Rpc<SolanaRpcApi>;
+export type ForeverinkRpc = Rpc<SolanaRpcApi>;
 
 export type ProfileEntry = { address: Address; data: Profile };
 
@@ -50,16 +50,16 @@ function memcmp(offset: bigint, bytes: string) {
   return { memcmp: { offset, bytes: bytes as Base58EncodedBytes, encoding: "base58" as const } };
 }
 
-export async function fetchEchamberConfig(rpc: EchamberRpc): Promise<Config> {
+export async function fetchForeverinkConfig(rpc: ForeverinkRpc): Promise<Config> {
   return (await fetchConfig(rpc, await configAddress())).data;
 }
 
 async function findProfiles(
-  rpc: EchamberRpc,
+  rpc: ForeverinkRpc,
   extraFilters: ReturnType<typeof memcmp>[] = [],
 ): Promise<ProfileEntry[]> {
   const accounts = await rpc
-    .getProgramAccounts(ECHAMBER_PROGRAM_ADDRESS, {
+    .getProgramAccounts(FOREVERINK_PROGRAM_ADDRESS, {
       encoding: "base64",
       filters: [memcmp(0n, base58.decode(PROFILE_DISCRIMINATOR)), ...extraFilters],
     })
@@ -71,13 +71,13 @@ async function findProfiles(
   }));
 }
 
-export async function loadProfiles(rpc: EchamberRpc): Promise<ProfileEntry[]> {
+export async function loadProfiles(rpc: ForeverinkRpc): Promise<ProfileEntry[]> {
   return findProfiles(rpc);
 }
 
 /** Finds the profile that the wallet controls now. */
 export async function findProfileByAuthority(
-  rpc: EchamberRpc,
+  rpc: ForeverinkRpc,
   wallet: Address,
 ): Promise<ProfileEntry | null> {
   const [profile] = await findProfiles(rpc, [memcmp(PROFILE_AUTHORITY_OFFSET, wallet)]);
@@ -86,7 +86,7 @@ export async function findProfileByAuthority(
 
 /** Finds the profiles that propose the wallet as their new authority. */
 export async function findPendingProfiles(
-  rpc: EchamberRpc,
+  rpc: ForeverinkRpc,
   wallet: Address,
 ): Promise<ProfileEntry[]> {
   return findProfiles(rpc, [
@@ -99,8 +99,8 @@ export async function findPendingProfiles(
 export type PostRef = { profile: Address; index: bigint };
 
 /** Loads posts by profile and index. The result does not contain burned or missing posts. */
-export async function loadPosts(rpc: EchamberRpc, refs: PostRef[]): Promise<Post[]> {
-  const collection = (await fetchEchamberConfig(rpc)).collection;
+export async function loadPosts(rpc: ForeverinkRpc, refs: PostRef[]): Promise<Post[]> {
+  const collection = (await fetchForeverinkConfig(rpc)).collection;
   const addresses = await Promise.all(refs.map((ref) => postAddress(ref.profile, ref.index)));
   const posts: Post[] = [];
   for (let start = 0; start < addresses.length; start += MAX_ACCOUNTS_PER_REQUEST) {
@@ -115,7 +115,7 @@ export async function loadPosts(rpc: EchamberRpc, refs: PostRef[]): Promise<Post
         owner: account.owner,
         lamports: account.lamports,
       });
-      // Do not trust on-chain data. Accept only assets in the echamber collection.
+      // Do not trust on-chain data. Accept only assets in the foreverink collection.
       if (!asset || asset.collection !== collection) return;
       posts.push({
         address: chunk[offset],
@@ -133,12 +133,12 @@ export async function loadPosts(rpc: EchamberRpc, refs: PostRef[]): Promise<Post
 
 /**
  * Loads one post from its address, for example from a shared link.
- * Returns null if the account is not a live echamber post.
+ * Returns null if the account is not a live foreverink post.
  */
-export async function loadPost(rpc: EchamberRpc, address: Address): Promise<Post | null> {
+export async function loadPost(rpc: ForeverinkRpc, address: Address): Promise<Post | null> {
   const [{ value: account }, collection] = await Promise.all([
     rpc.getAccountInfo(address, { encoding: "base64" }).send(),
-    fetchEchamberConfig(rpc).then((config) => config.collection),
+    fetchForeverinkConfig(rpc).then((config) => config.collection),
   ]);
   if (!account) return null;
   const asset = decodeCoreAsset({
@@ -182,7 +182,7 @@ function latestRefs(profile: ProfileEntry, count: number): PostRef[] {
  * The app reads the last `perProfile` posts of each profile, then sorts them by time.
  */
 export async function loadFeed(
-  rpc: EchamberRpc,
+  rpc: ForeverinkRpc,
   profiles: ProfileEntry[],
   options: { perProfile?: number; limit?: number } = {},
 ): Promise<Post[]> {
@@ -194,7 +194,7 @@ export async function loadFeed(
 
 /** Loads the newest posts of one author. */
 export async function loadAuthorPosts(
-  rpc: EchamberRpc,
+  rpc: ForeverinkRpc,
   profile: ProfileEntry,
   limit = 100,
 ): Promise<Post[]> {

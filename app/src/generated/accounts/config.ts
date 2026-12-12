@@ -66,10 +66,10 @@ export type Config = {
   royaltyBps: number;
   maxPostLen: number;
   /**
-   * If this value is not empty, the Core `uri` of each post is `renderer_uri + post address`.
-   * Wallets use the URI only for display.
+   * The start of the Core `uri` of a post with an image, for example "https://ardrive.net/".
+   * The `uri` of such a post is `uri_prefix + base64url(image)`. An empty prefix turns post images off.
    */
-  rendererUri: string;
+  uriPrefix: string;
   bump: number;
   coreAuthorityBump: number;
   collectionBump: number;
@@ -88,10 +88,10 @@ export type ConfigArgs = {
   royaltyBps: number;
   maxPostLen: number;
   /**
-   * If this value is not empty, the Core `uri` of each post is `renderer_uri + post address`.
-   * Wallets use the URI only for display.
+   * The start of the Core `uri` of a post with an image, for example "https://ardrive.net/".
+   * The `uri` of such a post is `uri_prefix + base64url(image)`. An empty prefix turns post images off.
    */
-  rendererUri: string;
+  uriPrefix: string;
   bump: number;
   coreAuthorityBump: number;
   collectionBump: number;
@@ -111,7 +111,7 @@ export function getConfigEncoder(): Encoder<ConfigArgs> {
       ["collection", getAddressEncoder()],
       ["royaltyBps", getU16Encoder()],
       ["maxPostLen", getU16Encoder()],
-      ["rendererUri", addEncoderSizePrefix(getUtf8Encoder(), getU32Encoder())],
+      ["uriPrefix", addEncoderSizePrefix(getUtf8Encoder(), getU32Encoder())],
       ["bump", getU8Encoder()],
       ["coreAuthorityBump", getU8Encoder()],
       ["collectionBump", getU8Encoder()],
@@ -129,7 +129,7 @@ export function getConfigDecoder(): Decoder<Config> {
     ["collection", getAddressDecoder()],
     ["royaltyBps", getU16Decoder()],
     ["maxPostLen", getU16Decoder()],
-    ["rendererUri", addDecoderSizePrefix(getUtf8Decoder(), getU32Decoder())],
+    ["uriPrefix", addDecoderSizePrefix(getUtf8Decoder(), getU32Decoder())],
     ["bump", getU8Decoder()],
     ["coreAuthorityBump", getU8Decoder()],
     ["collectionBump", getU8Decoder()],

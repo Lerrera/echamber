@@ -12,7 +12,7 @@ const walletClient = createClient().use(walletSigner({ chain: CHAIN }));
 export const client = walletClient.use(solanaRpc({ rpcUrl, transactionConfig: { version: 1 } }));
 
 // Clients are immutable, so these clients share the wallet connection with `client`.
-// All echamber transactions fit in 1232 bytes. Thus, older formats work for older wallets.
+// All foreverink transactions fit in 1232 bytes. Thus, older formats work for older wallets.
 const v0Client = walletClient.use(solanaRpc({ rpcUrl, transactionConfig: { version: 0 } }));
 const legacyClient = walletClient.use(
   solanaRpc({ rpcUrl, transactionConfig: { version: "legacy" } }),
