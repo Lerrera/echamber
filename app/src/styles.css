@@ -869,7 +869,8 @@ a.tag:hover {
 .compose textarea {
   display: block;
   width: 100%;
-  min-height: 40px;
+  /* The empty box has some room to write. A longer text makes the box grow. */
+  min-height: 60px;
   padding: 2px 0;
   border: 0;
   background: transparent;
