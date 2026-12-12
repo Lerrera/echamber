@@ -1,0 +1,11 @@
+# Store text files with LF line endings on all systems.
+* text=auto eol=lf
+
+*.so binary
+
+# Generated files. GitHub collapses them in diffs and leaves them out of language statistics.
+app/src/generated/** linguist-generated=true
+idl/echamber.ts linguist-generated=true
+Cargo.lock linguist-generated=true
+package-lock.json linguist-generated=true
+app/package-lock.json linguist-generated=true

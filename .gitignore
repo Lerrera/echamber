@@ -1,11 +1,34 @@
-.anchor
-.DS_Store
-target
+# Rust and SBF build output. target/deploy/echamber-keypair.json is also here: back it up outside git.
+target/
 **/*.rs.bk
-node_modules
-test-ledger
-.yarn
-tests/fixtures/*.so
+
+# Node
+node_modules/
+npm-debug.log*
 
 # Frontend build output
-app/dist
+app/dist/
+
+# Local validator ledger (npm test, solana-test-validator)
+test-ledger/
+
+# The Metaplex Core program from mainnet. Run: npm run fixtures
+tests/fixtures/*.so
+
+# Environment files can contain RPC URLs with API keys. app/.env.example shows the variables.
+.env
+.env.*
+!.env.example
+
+# Keypairs. Never commit a private key.
+*-keypair.json
+id.json
+
+# Editors and operating systems
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+CLAUDE.md
