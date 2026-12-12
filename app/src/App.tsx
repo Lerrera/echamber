@@ -12,12 +12,14 @@ import { ProfilePage } from "./components/ProfilePage";
 import { Skeleton } from "./components/Skeleton";
 import { Toast } from "./components/Toast";
 import { TopBar } from "./components/TopBar";
-import { useForeverinkData, useNow, useThread, useTransaction } from "./hooks";
+import { useForeverinkData, useNow, useStoredFlag, useThread, useTransaction } from "./hooks";
 import { acceptProfileAuthority, shortAddress, type Post, type ProfileEntry } from "./lib";
 import { goBack, hrefFor, postHref, useRoute, useScrollMemory } from "./route";
 
 /** A new post keeps its highlight for this time. */
 const FRESH_MS = 2400;
+/** The localStorage key of the "Show replies" choice of the feed. */
+const SHOW_REPLIES_KEY = "foreverink.showReplies";
 
 export function App() {
   const client = useClient<AppClient>();
@@ -37,6 +39,8 @@ export function App() {
   const route = useRoute();
   const now = useNow();
   const [fresh, setFresh] = useState<Address | null>(null);
+  // The feed shows only posts that are not replies, unless the user turns replies on.
+  const [showReplies, setShowReplies] = useStoredFlag(SHOW_REPLIES_KEY, false);
   // On the feed, only the post list scrolls. The post box and the tabs stay in view.
   const feedLayout = route.kind === "feed" || route.kind === "bag" || route.kind === "missing";
   const list = useRef<HTMLDivElement>(null);
@@ -95,7 +99,13 @@ export function App() {
     case "bag":
     case "missing": {
       const bag = route.kind === "bag";
-      const posts = bag ? feed.filter((post) => post.owner === wallet) : feed;
+      // "Your bag" shows everything that the wallet holds, replies too.
+      const posts = bag
+        ? feed.filter((post) => post.owner === wallet)
+        : showReplies
+          ? feed
+          : feed.filter((post) => !post.parent);
+      const onlyReplies = !bag && posts.length === 0 && feed.length > 0;
       const composeHint = !wallet
         ? "Connect a wallet to post."
         : !data
@@ -144,9 +154,21 @@ export function App() {
                     Your bag
                   </a>
                 )}
-                <button type="button" className="text-button" disabled={loading} onClick={reload}>
-                  {loading ? "Loading…" : "Refresh"}
-                </button>
+                <div className="tabs-tools">
+                  {!bag && (
+                    <label className="toggle">
+                      <input
+                        type="checkbox"
+                        checked={showReplies}
+                        onChange={(event) => setShowReplies(event.target.checked)}
+                      />
+                      Show replies
+                    </label>
+                  )}
+                  <button type="button" className="text-button" disabled={loading} onClick={reload}>
+                    {loading ? "Loading…" : "Refresh"}
+                  </button>
+                </div>
               </nav>
             </div>
           </div>
@@ -162,7 +184,9 @@ export function App() {
                 <p className="notice">
                   {bag
                     ? "Your bag is empty. Posts that this wallet holds show up here."
-                    : "Nothing on-chain yet. Write the first post."}
+                    : onlyReplies
+                      ? "The newest posts are all replies. Turn on “Show replies” to see them."
+                      : "Nothing on-chain yet. Write the first post."}
                 </p>
               )}
               {posts.length > 0 && (

@@ -591,9 +591,40 @@ div.notice {
   border-bottom-color: var(--ink);
 }
 
-.tabs .text-button {
+/* "Show replies" and "Refresh" sit at the right end of the tabs. */
+.tabs-tools {
+  display: flex;
+  align-items: center;
+  gap: 18px;
   margin-left: auto;
+}
+
+.tabs .text-button {
   color: var(--muted);
+}
+
+/* A checkbox with a text label, in the style of the text buttons. */
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+.toggle:hover {
+  color: var(--ink);
+}
+
+.toggle input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--ink);
+  cursor: pointer;
 }
 
 .section-title {
