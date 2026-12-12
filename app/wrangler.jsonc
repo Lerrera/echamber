@@ -1,0 +1,11 @@
+// Cloudflare Workers configuration for the static site. `npx wrangler deploy` uploads the
+// files in dist/ (the output of `npm run build`) as static assets. The site has no server code.
+// The app uses hash routes (#/post/...), so it needs no rule for single-page apps.
+// The name must be the same as the name of the Worker in the Cloudflare dashboard.
+{
+  "name": "foreverink",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist"
+  }
+}
