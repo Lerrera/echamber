@@ -99,7 +99,7 @@ ANCHOR_PROVIDER_URL=https://api.devnet.solana.com ANCHOR_WALLET=~/.config/solana
 npm run idl:publish -- devnet
 ```
 
-Deploy only the verifiable build. `npm run build` makes a program with different bytes. Then nobody can verify it. See [Verify the program](#verify-the-program).
+Deploy only the verifiable build. `npm run build` uses your local Solana tools, and other tools can make different bytes. Then nobody can verify the program. See [Verify the program](#verify-the-program).
 
 `npm run init` creates the config and the collection. The wallet must be the upgrade authority of the program.
 
@@ -121,6 +121,8 @@ The keypair in `target/deploy/foreverink-keypair.json` sets the program address.
 
 A verifiable build lets anyone check that the program on-chain comes from this repository. `solana-verify` builds the program in a Docker image with fixed versions of Rust and the Solana tools. Thus, the same commit gives the same bytes on each computer. `[workspace.metadata.cli]` in `Cargo.toml` selects the image. The version must be one that the released `solana-verify` knows. Your local Solana CLI can have a different version, because it only deploys the program.
 
+The build uses `--arch v3`. Devnet and mainnet do not accept new deploys of SBPF v0, v1, or v2 programs (SIMD-0500). Without `--arch v3`, `solana-verify` makes an SBPF v0 program, and the deploy fails.
+
 To check the program yourself, compare the hash of the program on-chain with the hash of your own build:
 
 ```bash
@@ -137,14 +139,14 @@ Docker writes the build output as root. Before the next `npm run build` or `npm 
 ```bash
 solana-verify verify-from-repo -u devnet \
   --program-id A6oghkdCr626usr2VaC3qfeGkRemefNURZDogr3F39JU \
-  --library-name foreverink --commit-hash <commit> \
+  --library-name foreverink --arch v3 --commit-hash <commit> \
   https://github.com/Lerrera/foreverink
 ```
 
 After each deploy, the upgrade authority records the verification on-chain:
 
 1. Push the commit that you deployed.
-2. Run the `verify-from-repo` command above with the wallet of the upgrade authority. When the hashes are the same, the command asks to write the build data to a PDA of the OtterSec verify program (`verifycLy8mB96wd9wqq3WDXQwM4oU6r42Th37Db9fC`). The build data is the repository, the commit, and the build arguments. Answer yes.
+2. Run the `verify-from-repo` command above with the wallet of the upgrade authority. When the hashes are the same, the command asks to write the build data to a PDA of the OtterSec verify program (`verifycLy8mB96wd9wqq3WDXQwM4oU6r42Th37Db9fC`). The build data is the repository, the commit, and the build arguments, `--arch v3` included. Answer yes.
 3. Send a remote job. The OtterSec server builds the commit again and compares the hash. Explorers show its result.
 
    ```bash
@@ -158,7 +160,7 @@ Each upgrade changes the hash. Thus, do these steps again after each upgrade. If
 
 ### Program size
 
-The verifiable build of the program is 66 KB (67,680 bytes). The program data account adds 45 bytes. Its rent on mainnet is approximately 0.175 SOL (`solana rent 67725 -u mainnet-beta`). The release build optimizes for size (`opt-level = "z"` in `Cargo.toml`). The Solana tools 4.3.0 in the Docker image make a larger program than the newer tools of the local Solana CLI (61 KB with 4.5.0). A newer image in `[workspace.metadata.cli]` can make the program smaller.
+The program is 62 KB (63,016 bytes). The program data account adds 45 bytes. Its rent on mainnet is approximately 0.163 SOL (`solana rent 63061 -u mainnet-beta`). The release build optimizes for size (`opt-level = "z"` in `Cargo.toml`).
 
 A deploy writes the program to a buffer account first. Thus, the deploy wallet needs approximately twice the rent at that time. The deploy returns the buffer rent. Each upgrade uses a buffer again.
 
