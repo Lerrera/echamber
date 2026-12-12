@@ -1,23 +1,21 @@
 // A small router on the URL hash. The app is a static site, so it cannot use server paths.
-// Links:  #/  #/mine  #/owned  #/post/<address>  #/profile/<address>
+// Links:  #/  #/bag  #/post/<address>  #/profile/<address>
 // The router keeps the scroll position of each page. Thus, "Back" returns to the same place.
 import { useEffect, useLayoutEffect, useState } from "react";
 import { isAddress, type Address } from "@solana/kit";
 
-export type FeedTab = "all" | "mine" | "owned";
-
 export type Route =
-  | { kind: "feed"; tab: FeedTab }
+  | { kind: "feed" }
+  | { kind: "bag" }
   | { kind: "post"; address: Address }
   | { kind: "profile"; address: Address }
   | { kind: "missing" };
 
 export function parseHash(hash: string): Route {
-  const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean);
-  if (parts.length === 0) return { kind: "feed", tab: "all" };
-  const [page, value] = parts;
-  if (parts.length === 1 && (page === "mine" || page === "owned")) return { kind: "feed", tab: page };
-  if (parts.length === 2 && value && isAddress(value)) {
+  const [page, value, ...rest] = hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+  if (!page) return { kind: "feed" };
+  if (page === "bag" && !value) return { kind: "bag" };
+  if (value && rest.length === 0 && isAddress(value)) {
     if (page === "post") return { kind: "post", address: value };
     if (page === "profile") return { kind: "profile", address: value };
   }
@@ -27,13 +25,14 @@ export function parseHash(hash: string): Route {
 export function hrefFor(route: Route): string {
   switch (route.kind) {
     case "feed":
-      return route.tab === "all" ? "#/" : `#/${route.tab}`;
+    case "missing":
+      return "#/";
+    case "bag":
+      return "#/bag";
     case "post":
       return `#/post/${route.address}`;
     case "profile":
       return `#/profile/${route.address}`;
-    case "missing":
-      return "#/";
   }
 }
 
@@ -51,12 +50,7 @@ export function navigate(route: Route): void {
   if (window.location.hash !== hash) window.location.hash = hash;
 }
 
-/** A stable key for the page. Two links to the same page give the same key. */
-function routeKey(): string {
-  return hrefFor(parseHash(window.location.hash));
-}
-
-/** Scroll positions by page key. */
+/** Scroll positions by hash. */
 const scrollPositions = new Map<string, number>();
 
 type HistoryState = { echamberDepth?: number } | null;
@@ -82,34 +76,28 @@ function syncDepth(newEntry: boolean): void {
 /** Goes to the previous app page. If the user opened this page from a link, goes to the feed. */
 export function goBack(): void {
   if (depth > 0) history.back();
-  else navigate({ kind: "feed", tab: "all" });
+  else navigate({ kind: "feed" });
 }
+
+const currentKey = () => hrefFor(parseHash(window.location.hash));
 
 /** Returns the current route. It changes when the hash changes. */
 export function useRoute(): Route {
-  const [route, setRoute] = useState(() => parseHash(window.location.hash));
-  const [key, setKey] = useState(routeKey);
+  const [key, setKey] = useState(currentKey);
 
   useEffect(() => {
     if ("scrollRestoration" in history) history.scrollRestoration = "manual";
-    let current = routeKey();
-    let frame = 0;
-    const onScroll = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => scrollPositions.set(current, window.scrollY));
-    };
+    let current = currentKey();
+    const onScroll = () => scrollPositions.set(current, window.scrollY);
     syncDepth(false);
     const onHashChange = () => {
-      cancelAnimationFrame(frame);
       syncDepth(true);
-      current = routeKey();
-      setRoute(parseHash(window.location.hash));
+      current = currentKey();
       setKey(current);
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("hashchange", onHashChange);
     return () => {
-      cancelAnimationFrame(frame);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("hashchange", onHashChange);
     };
@@ -120,5 +108,5 @@ export function useRoute(): Route {
     window.scrollTo(0, scrollPositions.get(key) ?? 0);
   }, [key]);
 
-  return route;
+  return parseHash(key);
 }

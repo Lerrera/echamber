@@ -1,119 +1,87 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { Address } from "@solana/kit";
-import { createPost, utf8Length } from "../lib";
 import type { TransactionRunner } from "../hooks";
-import { profileHref } from "../route";
-import { Avatar } from "./Avatar";
+import { createPost, utf8Length, type ProfileEntry } from "../lib";
+import { estimatePostCost, formatCost, volumeOf } from "../ui";
 
-/** A ring that fills as the text gets longer. It shows the remaining bytes near the limit. */
-function LengthRing({ used, max }: { used: number; max: number }) {
-  const radius = 9;
-  const circumference = 2 * Math.PI * radius;
-  const ratio = Math.min(used / max, 1);
-  const remaining = max - used;
-  const state = remaining < 0 ? "over" : remaining <= 40 ? "near" : "ok";
-  return (
-    <span className={`length-ring ${state}`} title={`${used} of ${max} bytes`}>
-      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="12" r={radius} className="track" />
-        <circle
-          cx="12"
-          cy="12"
-          r={radius}
-          className="fill"
-          strokeDasharray={circumference}
-          strokeDashoffset={circumference * (1 - ratio)}
-        />
-      </svg>
-      {state !== "ok" && <span className="small">{remaining}</span>}
-    </span>
-  );
-}
-
-export function Compose(props: {
-  profile: Address;
-  name: string;
+type ComposeProps = {
+  profile: ProfileEntry;
   maxBytes: number;
-  /** The post to reply to. Null for a new post. */
+  /** The parent post of a reply. */
   replyTo: Address | null;
-  replyToName?: string | null;
-  /** True puts the cursor in the text area. Then the box calls `onFocused`. */
-  autoFocus?: boolean;
-  onFocused?: () => void;
   tx: TransactionRunner;
-}) {
+  /** Receives the address of the new post. */
+  onPosted: (post: Address) => void;
+  autoFocus?: boolean;
+};
+
+/**
+ * The text box for a new post or a reply.
+ * The text gets smaller while it gets longer, the same as in the feed.
+ */
+export function Compose({ profile, maxBytes, replyTo, tx, onPosted, autoFocus }: ComposeProps) {
   const [text, setText] = useState("");
   const area = useRef<HTMLTextAreaElement>(null);
   const bytes = utf8Length(text);
-  const tooLong = bytes > props.maxBytes;
+  const over = bytes > maxBytes;
   const empty = text.trim().length === 0;
-  const canSend = !empty && !tooLong && !props.tx.pending;
+  const cost = estimatePostCost(text || " ", replyTo !== null);
 
-  // Grow the text area with its content.
-  useEffect(() => {
+  // Grow the box with the text.
+  useLayoutEffect(() => {
     const element = area.current;
     if (!element) return;
     element.style.height = "auto";
     element.style.height = `${element.scrollHeight}px`;
   }, [text]);
 
-  useEffect(() => {
-    if (!props.autoFocus) return;
-    area.current?.focus();
-    props.onFocused?.();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [props.autoFocus]);
-
-  const submit = () => {
-    if (!canSend) return;
-    const parent = props.replyTo;
-    props.tx.run(parent ? "Reply sent." : "Post created.", async (client) => {
-      await createPost(client, { profile: props.profile, text, parent });
+  const submit = async () => {
+    if (empty || over || tx.pending) return;
+    const post = await tx.run(
+      { pending: replyTo ? "Replying…" : "Posting…", done: replyTo ? "Reply posted." : "Posted." },
+      (client) => createPost(client, { profile: profile.address, text, parent: replyTo }),
+    );
+    if (post) {
       setText("");
-    });
+      onPosted(post);
+    }
   };
 
   return (
-    <section className={props.replyTo ? "compose reply" : "compose"}>
-      <a href={profileHref(props.profile)} className="compose-avatar" title="Your profile">
-        <Avatar seed={props.profile} name={props.name} size={props.replyTo ? 34 : 40} />
-      </a>
+    <form
+      className="compose"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit();
+      }}
+    >
       <div className="compose-main">
-        {props.replyTo && props.replyToName && (
-          <p className="small muted reply-to">
-            Reply to <strong>{props.replyToName}</strong>
-          </p>
-        )}
         <textarea
           ref={area}
+          // An empty box uses the "big" size, so that the placeholder fits on one line.
+          className={`post-text vol-${text ? volumeOf(text) : "big"}`}
           value={text}
-          placeholder={props.replyTo ? "Write your reply" : "What is on your mind?"}
-          rows={props.replyTo ? 1 : 2}
-          aria-label={props.replyTo ? "Reply text" : "Post text"}
+          rows={1}
+          autoFocus={autoFocus}
+          placeholder={replyTo ? "Reply on-chain" : "Say something permanent"}
+          aria-label={replyTo ? "Reply" : "New post"}
+          aria-invalid={over}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) submit();
+            if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) void submit();
           }}
         />
-        <div className="compose-footer">
-          <span className="small muted compose-hint">
-            <span className="hint-long">Every post is an NFT on Solana. </span>
-            Cost: about 0.003 to 0.004 SOL.
+        <div className="compose-foot">
+          <span className={over ? "count over" : "count"} aria-live="polite">
+            {bytes}/{maxBytes} bytes
           </span>
-          <div className="compose-send">
-            {text.length > 0 && <LengthRing used={bytes} max={props.maxBytes} />}
-            <button
-              type="button"
-              className="button primary"
-              disabled={!canSend}
-              title="Send (Ctrl+Enter)"
-              onClick={submit}
-            >
-              {props.replyTo ? "Reply" : "Post"}
-            </button>
-          </div>
+          <span className="hint compose-hint">No edits. Only burns.</span>
+          <button type="submit" className="button primary" disabled={empty || over || tx.pending}>
+            {replyTo ? "Reply" : "Post"}
+            {cost !== null && <span className="price">{formatCost(cost)}</span>}
+          </button>
         </div>
       </div>
-    </section>
+    </form>
   );
 }

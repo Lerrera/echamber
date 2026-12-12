@@ -33,7 +33,7 @@ export function useEchamberData(rpc: EchamberRpc, wallet: Address | null) {
 
   useEffect(() => {
     load.dispatch();
-    // The RPC does not change while the page is open. Load once on start.
+    // The RPC does not change while the page is open. Load one time at start.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -56,6 +56,12 @@ export function useEchamberData(rpc: EchamberRpc, wallet: Address | null) {
   };
 }
 
+export type TxStatus =
+  | { state: "idle" }
+  | { state: "pending"; label: string }
+  | { state: "done"; label: string; id: number }
+  | { state: "failed"; message: string; id: number };
+
 /**
  * Runs one transaction at a time with the connected wallet.
  * The hook picks the newest transaction format that the wallet can sign.
@@ -63,23 +69,34 @@ export function useEchamberData(rpc: EchamberRpc, wallet: Address | null) {
 export function useTransaction(onDone: () => void) {
   const client = useClient<AppClient>();
   const connected = useConnectedWallet(client);
-  const action = useAction(
-    async (
-      _signal: AbortSignal,
-      label: string,
-      run: (client: EchamberClient) => Promise<unknown>,
-    ) => {
-      await run(sendingClient(connected?.supportedTransactionVersions));
+  const [status, setStatus] = useState<TxStatus>({ state: "idle" });
+  const counter = useRef(0);
+
+  /**
+   * `labels.pending` shows while the wallet signs and the network confirms.
+   * `labels.done` shows after success. Returns the result of `send`, or `undefined` after a failure.
+   */
+  async function run<T>(
+    labels: { pending: string; done: string },
+    send: (client: EchamberClient) => Promise<T>,
+  ): Promise<T | undefined> {
+    setStatus({ state: "pending", label: labels.pending });
+    try {
+      const result = await send(sendingClient(connected?.supportedTransactionVersions));
+      setStatus({ state: "done", label: labels.done, id: ++counter.current });
       onDone();
-      return label;
-    },
-  );
+      return result;
+    } catch (error) {
+      setStatus({ state: "failed", message: describeError(error), id: ++counter.current });
+      return undefined;
+    }
+  }
+
   return {
-    run: (label: string, run: (client: EchamberClient) => Promise<unknown>) =>
-      action.dispatch(label, run),
-    pending: action.isRunning,
-    error: action.error ? describeError(action.error) : null,
-    done: action.isRunning ? null : (action.data ?? null),
+    run,
+    status,
+    pending: status.state === "pending",
+    dismiss: () => setStatus({ state: "idle" }),
   };
 }
 
@@ -135,8 +152,25 @@ export function useAuthorPosts(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.address, refreshKey]);
   // The action keeps the data of the last profile. Do not show it for a different profile.
-  const current = load.data && load.data.profile === profile?.address ? load.data.posts : null;
-  return { posts: current, error: load.error ? describeError(load.error) : null };
+  const posts = load.data && load.data.profile === profile?.address ? load.data.posts : null;
+  return { posts, error: load.error ? describeError(load.error) : null };
+}
+
+/** The earnings of a profile (resale royalties): its balance above the rent-exempt minimum. */
+export function useEarnings(rpc: EchamberRpc, profile: Address, refreshKey: unknown) {
+  const load = useAction(async () => {
+    const info = await rpc.getAccountInfo(profile, { encoding: "base64" }).send();
+    if (!info.value) return 0n;
+    const size = BigInt(atob(info.value.data[0]).length);
+    const rent = await rpc.getMinimumBalanceForRentExemption(size).send();
+    const earnings = info.value.lamports - rent;
+    return earnings > 0n ? earnings : 0n;
+  });
+  useEffect(() => {
+    load.dispatch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile, refreshKey]);
+  return load.data ?? null;
 }
 
 /** A thread shows at most this number of parent posts above the selected post. */
@@ -153,15 +187,12 @@ export function useThread(rpc: EchamberRpc, focus: Address | null, known: Map<Ad
   const extraRef = useRef(extra);
   extraRef.current = extra;
 
-  const lookup = (post: Address): CachedPost | undefined =>
-    known.get(post) ?? extra.get(post);
-
   const chain: Post[] = [];
   let missing: Address | null = null;
   let failed = false;
   let next = focus;
   while (next && chain.length < MAX_THREAD_DEPTH) {
-    const post = lookup(next);
+    const post = known.get(next) ?? extra.get(next);
     if (post === undefined) {
       missing = next;
       break;
@@ -203,14 +234,15 @@ export function useThread(rpc: EchamberRpc, focus: Address | null, known: Map<Ad
   }, [rpc, known]);
 
   const last = chain.at(-1);
+  const found = last && last.address === focus;
   return {
     /** The parents of the selected post, oldest first. */
-    parents: last && last.address === focus ? chain.slice(0, -1) : [],
-    focused: last && last.address === focus ? last : null,
+    parents: found ? chain.slice(0, -1) : [],
+    focused: found ? last : null,
     /** True while the app loads the selected post or one of its parents. */
     loading: missing !== null,
-    /** True if the selected post does not exist or the RPC failed. */
-    notFound: focus !== null && chain.length === 0 && missing === null,
+    /** True if the selected post does not exist. */
+    notFound: focus !== null && chain.length === 0 && missing === null && !failed,
     failed,
   };
 }
