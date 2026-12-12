@@ -1,4 +1,5 @@
 # echamber
+<<<<<<< HEAD
 
 echamber is a social protocol on Solana. All post data is on-chain.
 
@@ -168,3 +169,5 @@ Metaplex Core adds a create fee of 0.0015 SOL to each new asset. This fee is not
 - The price and the split of paid likes, when a later version adds them.
 - A platform token. v1 does not include a token. Get legal advice before you add a token.
 # echamber
+=======
+>>>>>>> e3e7f22a28b5ac1eccea5462c395985ce7962dfd
