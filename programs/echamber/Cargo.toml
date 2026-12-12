@@ -1,0 +1,24 @@
+[package]
+name = "echamber"
+version = "0.1.0"
+description = "Fully on-chain social posts as Metaplex Core assets"
+edition = "2021"
+
+[lib]
+# Only `cdylib`. A second crate type turns off link-time optimization and makes the program larger.
+crate-type = ["cdylib"]
+name = "echamber"
+
+[dependencies]
+# The `cpi` feature adds cross-program invocations.
+# The default features add `alloc`, `copy`, and `sha2`.
+pinocchio = { version = "0.11", features = ["cpi"] }
+pinocchio-system = "0.6"
+
+# Off-chain builds (unit tests) need these features of solana-address:
+# `curve25519` for PDA derivation without syscalls, and `decode` for base58 text in tests.
+[target.'cfg(not(target_os = "solana"))'.dependencies]
+solana-address = { version = "2", features = ["curve25519", "decode"] }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }

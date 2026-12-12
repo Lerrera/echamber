@@ -1,0 +1,30 @@
+{
+  "name": "echamber",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Fully on-chain social posts on Solana",
+  "scripts": {
+    "fixtures": "bash scripts/fetch-fixtures.sh",
+    "build": "cargo-build-sbf --manifest-path programs/echamber/Cargo.toml",
+    "test": "bash scripts/test.sh",
+    "init": "ts-node -P ./tsconfig.json scripts/init.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@coral-xyz/anchor": "0.32.1",
+    "@metaplex-foundation/mpl-core": "^1.10.0",
+    "@metaplex-foundation/umi": "^1.6.0",
+    "@metaplex-foundation/umi-bundle-defaults": "^1.6.0",
+    "@solana/web3.js": "^1.99.0"
+  },
+  "devDependencies": {
+    "@types/bn.js": "^5.1.6",
+    "@types/chai": "^4.3.20",
+    "@types/mocha": "^10.0.10",
+    "chai": "^4.5.0",
+    "mocha": "^10.8.2",
+    "ts-mocha": "^10.1.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.7.3"
+  }
+}
