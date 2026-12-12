@@ -63,7 +63,7 @@ npm test                  # Builds the program, starts a local validator, and ru
 
 The Rust unit tests check the account layouts, the Core instruction data, the PDA constants, the text encoders, and the error logs.
 
-`npm test` also shows the compute units and the rent per post. It uses the wallet in `~/.config/solana/id.json` as the upgrade authority and the payer. If this file does not exist, create a wallet with `solana-keygen new`. You can also set `ANCHOR_WALLET=<keypair file>`.
+`npm test` also shows the compute units and the rent per post. `solana-test-validator` uses an older and higher rent rate than mainnet. Thus, the local rent values are too high. It uses the wallet in `~/.config/solana/id.json` as the upgrade authority and the payer. If this file does not exist, create a wallet with `solana-keygen new`. You can also set `ANCHOR_WALLET=<keypair file>`.
 
 ### Deploy to devnet
 
@@ -79,7 +79,7 @@ The keypair in `target/deploy/echamber-keypair.json` sets the program address. M
 
 ### Program size
 
-The program is 55 KB. Its rent is approximately 0.39 SOL. The release build optimizes for size (`opt-level = "z"` in `Cargo.toml`).
+The program is 55 KB. Its rent on mainnet is approximately 0.143 SOL (`solana rent 55429 -u mainnet-beta`). The release build optimizes for size (`opt-level = "z"` in `Cargo.toml`).
 
 A deploy writes the program to a buffer account first. Thus, the deploy wallet needs approximately twice the rent at that time. The deploy returns the buffer rent. Each upgrade uses a buffer again.
 
@@ -145,12 +145,12 @@ The smoke test runs the library of the app against a local validator. It signs w
 
 ## Costs
 
-The end-to-end tests measured these values on a local validator:
+The end-to-end tests measured the compute units on a local validator. The rent values are mainnet values from `solana rent`:
 
 | Operation | Compute units | Cost for the user |
 |---|---|---|
-| `create_post`, 41 characters | 58,759 | 0.00331 SOL rent and 0.0015 SOL Core fee |
-| `create_post`, 500 bytes | 87,863 | 0.00649 SOL rent and 0.0015 SOL Core fee |
+| `create_post`, 41 characters | 58,759 | 0.0012 SOL rent and 0.0015 SOL Core fee |
+| `create_post`, 500 bytes | 87,863 | 0.0024 SOL rent and 0.0015 SOL Core fee |
 
 Metaplex Core adds a create fee of 0.0015 SOL to each new asset. This fee is not rent. Core keeps it in the asset account until Metaplex collects it.
 
