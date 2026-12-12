@@ -7,6 +7,7 @@
   "scripts": {
     "fixtures": "bash scripts/fetch-fixtures.sh",
     "build": "cargo-build-sbf --manifest-path programs/foreverink/Cargo.toml",
+    "build:verifiable": "solana-verify build --library-name foreverink",
     "test": "bash scripts/test.sh",
     "init": "ts-node -P ./tsconfig.json scripts/init.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",

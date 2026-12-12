@@ -2,6 +2,12 @@
 members = ["programs/*"]
 resolver = "2"
 
+# solana-verify reads this version. It selects the Docker image, and thus the Solana tools,
+# for the verifiable build. Use a version that the released solana-verify knows:
+# 4.3.0 is the newest in solana-verify 0.6.1.
+[workspace.metadata.cli]
+solana = "4.3.0"
+
 [profile.release]
 overflow-checks = true
 lto = "fat"
