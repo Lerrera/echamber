@@ -5,7 +5,13 @@ import { useEffect, useLayoutEffect, useState, type RefObject } from "react";
 import { isAddress, type Address } from "@solana/kit";
 
 /** The pages of the about section, in reading order. "overview" has the link #/about. */
-export const ABOUT_PAGES = ["overview", "how-it-works", "try-it", "in-the-works"] as const;
+export const ABOUT_PAGES = [
+  "overview",
+  "how-it-works",
+  "verified-program",
+  "try-it",
+  "in-the-works",
+] as const;
 
 export type AboutPage = (typeof ABOUT_PAGES)[number];
 

@@ -1497,6 +1497,23 @@ a.tag:hover {
   overflow-wrap: anywhere;
 }
 
+/* A hash of 64 hex characters. All characters have the same width, so two hashes line up. */
+.hash {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 14px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* The result of the live check of the verified build. */
+.check-ok {
+  color: var(--accent);
+}
+
+.check-bad {
+  color: var(--danger);
+}
+
 .about-end {
   margin-top: 36px;
   padding: 24px 0 0;
