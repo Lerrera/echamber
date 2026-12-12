@@ -116,8 +116,9 @@ function Overview({ config }: { config: Config | null }) {
       <p className="about-copy">
         foreverink works the other way. Every post costs a little SOL
         {cost !== null && <> (about {formatCost(cost)} for a short one)</>}, because you pay to put
-        your words on a public chain for good. The price turns each post into a decision. This site
-        shows posts in time order, and no company holds them. They live on Solana.
+        your words on a public chain forever and that is not free (fees). The price turns each post
+        into a decision. This site shows posts in time order, and no company holds them.
+        They live on Solana.
       </p>
       <h2 className="section-title">Open source</h2>
       <p className="about-copy">
