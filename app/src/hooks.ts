@@ -7,12 +7,15 @@ import type { Config } from "./generated";
 import {
   describeError,
   fetchForeverinkConfig,
+  fetchOtterStatus,
   loadAuthorPosts,
   loadFeed,
   loadPost,
   loadProfiles,
+  programHash,
   type ForeverinkClient,
   type ForeverinkRpc,
+  type OtterStatus,
   type Post,
   type ProfileEntry,
 } from "./lib";
@@ -200,6 +203,35 @@ export function useEarnings(rpc: ForeverinkRpc, profile: Address, refreshKey: un
     load.dispatch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile, refreshKey]);
+  return load.data ?? null;
+}
+
+export type BuildCheck = {
+  /** The hash of the program on-chain, as this browser calculates it. Null after a failure. */
+  chainHash: string | null;
+  /** The OtterSec status. Null if the network has no OtterSec server. "error" after a failure. */
+  otter: OtterStatus | null | "error";
+};
+
+/**
+ * Checks the verified build of a program: it reads the program from the RPC and calculates its
+ * hash, and it asks OtterSec for the hash of its build. The two requests run at the same time.
+ */
+export function useBuildCheck(rpc: ForeverinkRpc, program: Address, network: string) {
+  const load = useAction(async (): Promise<BuildCheck> => {
+    const [chain, otter] = await Promise.allSettled([
+      programHash(rpc, program),
+      fetchOtterStatus(network, program),
+    ]);
+    return {
+      chainHash: chain.status === "fulfilled" ? chain.value : null,
+      otter: otter.status === "fulfilled" ? otter.value : "error",
+    };
+  });
+  useEffect(() => {
+    load.dispatch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [program, network]);
   return load.data ?? null;
 }
 

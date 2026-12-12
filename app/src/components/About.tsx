@@ -1,13 +1,24 @@
 // The about section: what foreverink is (a permanent ledger, not a social network), how the program
-// works (with small diagrams), how to try it, and the plans that are in the works.
+// works (with small diagrams), how anyone can check the program code (with a live check), how to
+// try it, and the plans that are in the works.
 // Each part is a separate page with its own link. A sidebar lists the pages.
 // Keep each claim true for the program as deployed. The pages name the exceptions (burns, upgrades).
 import { useEffect, useRef, type ReactNode } from "react";
-import { rpcUrl } from "../client";
+import { useClient } from "@solana/react";
+import { rpcUrl, type AppClient } from "../client";
 import { explorerAddressUrl } from "../explorer";
 import { FOREVERINK_PROGRAM_ADDRESS, type Config } from "../generated";
+import { useBuildCheck, type BuildCheck } from "../hooks";
+import { otterStatusUrl } from "../lib";
 import { ABOUT_PAGES, aboutHref, type AboutPage } from "../route";
-import { CORE_CREATE_FEE_SOL, estimatePostCost, formatCost, NETWORK, SOURCE_URL } from "../ui";
+import {
+  CORE_CREATE_FEE_SOL,
+  estimatePostCost,
+  formatCost,
+  formatFullDate,
+  NETWORK,
+  SOURCE_URL,
+} from "../ui";
 
 type AboutProps = {
   page: AboutPage;
@@ -22,6 +33,7 @@ const FAUCET_URL = "https://faucet.solana.com";
 const LABELS: Record<AboutPage, string> = {
   overview: "About",
   "how-it-works": "How it works",
+  "verified-program": "Verified program",
   "try-it": "Try it",
   "in-the-works": "In the works",
 };
@@ -33,6 +45,7 @@ export function About({ page, config }: AboutProps) {
       <article className="about-page">
         {page === "overview" && <Overview config={config} />}
         {page === "how-it-works" && <HowItWorks config={config} />}
+        {page === "verified-program" && <VerifiedProgram />}
         {page === "try-it" && <TryIt config={config} />}
         {page === "in-the-works" && <InTheWorks />}
         <End />
@@ -134,6 +147,13 @@ function Overview({ config }: { config: Config | null }) {
         The program also keeps its IDL on-chain. The IDL describes each instruction and account of
         the program, so tools such as Solana Explorer can read posts and call the program without
         this site.
+      </p>
+      <p className="about-copy">
+        And the program on Solana is a verified build of this code.{" "}
+        <a className="text-link" href={aboutHref("verified-program")}>
+          See how anyone can check that
+        </a>
+        .
       </p>
       <div className="row about-copy-row">
         <a className="button primary" href={SOURCE_URL} target="_blank" rel="noreferrer">
@@ -420,6 +440,187 @@ function HowItWorks({ config }: { config: Config | null }) {
   );
 }
 
+function VerifiedProgram() {
+  return (
+    <>
+      <PageTitle>Verified program</PageTitle>
+      <p className="about-copy">
+        The code of foreverink is public. But the program on Solana is not that code. It is the
+        compiled version: a long row of bytes that the network runs, and that no person can read. So
+        how do you know that those bytes come from the public code? A verified build lets anyone
+        check it.
+      </p>
+
+      <h2 className="section-title">A fingerprint of the program</h2>
+      <p className="about-copy">
+        A computer can make a short fingerprint of any file, called a hash. If one byte of the file
+        changes, the fingerprint changes completely. So two files with the same fingerprint are the
+        same file.
+      </p>
+      <p className="about-copy">
+        Normally, the same code gives slightly different bytes on different computers, because the
+        tools differ. A verified build compiles the code in a fixed environment, with the same tools
+        every time. Then the same code always gives the same bytes, and the same fingerprint.
+      </p>
+      <Flow
+        label="How a verified build is checked"
+        nodes={[
+          { title: "The code", note: "one version on GitHub" },
+          { title: "A fixed build", note: "the same tools every time" },
+          { title: "A fingerprint", note: "the hash of the bytes" },
+          { title: "Solana", note: "the program has the same hash" },
+        ]}
+      />
+
+      <h2 className="section-title">Who checked it</h2>
+      <p className="about-copy">
+        We compiled the program this way, and the program on Solana has exactly those bytes. Then
+        OtterSec, an independent security company, compiled the same version of the code on its own
+        servers and compared the fingerprints. Solana Explorer shows their result on the page of the
+        program.
+      </p>
+      <p className="about-copy">
+        The key that deploys the program also signed a small record on Solana. It names the
+        repository, the version of the code, and the build settings. So anyone can repeat the build.
+      </p>
+
+      <h2 className="section-title">The check, live</h2>
+      <p className="about-copy">
+        When you opened this page, your browser read the program from Solana and made its
+        fingerprint. It also asked OtterSec for the fingerprint of their build.
+      </p>
+      <BuildCheckFacts />
+      <p className="about-copy">
+        You do not have to trust this page either. With Docker and the solana-verify tool, you can
+        compile the program on your own computer and compare. The{" "}
+        <a
+          className="text-link"
+          href={`${SOURCE_URL}#verify-the-program`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          README
+        </a>{" "}
+        shows the steps.
+      </p>
+
+      <h2 className="section-title">What it does not prove</h2>
+      <p className="about-copy">
+        A verified build shows where the program comes from. It does not show that the code is free
+        of bugs. For that, people have to read the code.
+        {NETWORK !== "mainnet" && " A security review comes before the launch on mainnet."}
+      </p>
+      <p className="about-copy">
+        The upgrade key can still replace the program. After each upgrade, the check has to run
+        again, and the live check above shows when the fingerprints differ. Only a locked program
+        stays the same forever.{" "}
+        <a className="text-link" href={aboutHref("in-the-works")}>
+          Read about the plan to lock it
+        </a>
+        .
+      </p>
+    </>
+  );
+}
+
+/** The live check: the hash on Solana, the hash of the OtterSec build, and the result. */
+function BuildCheckFacts() {
+  const client = useClient<AppClient>();
+  const check = useBuildCheck(client.rpc, FOREVERINK_PROGRAM_ADDRESS, NETWORK);
+  const otter = check && typeof check.otter === "object" ? check.otter : null;
+  return (
+    <dl className="ledger facts">
+      <Row term="Program">
+        <AddressLink address={FOREVERINK_PROGRAM_ADDRESS} />
+      </Row>
+      <Row term="Fingerprint on Solana">
+        {!check ? (
+          <Loading />
+        ) : check.chainHash ? (
+          <Hash value={check.chainHash} />
+        ) : (
+          "Could not read the program from the RPC."
+        )}
+      </Row>
+      <Row term="Fingerprint of the OtterSec build">
+        {!check ? (
+          <Loading />
+        ) : check.otter === null ? (
+          `OtterSec does not check programs on ${NETWORK}.`
+        ) : check.otter === "error" ? (
+          "Could not reach OtterSec."
+        ) : check.otter.executableHash ? (
+          <Hash value={check.otter.executableHash} />
+        ) : (
+          "OtterSec has no build of this program."
+        )}
+      </Row>
+      {otter?.commit && (
+        <Row term="Version of the code">
+          {otter.repoUrl ? (
+            <a className="text-link" href={otter.repoUrl} target="_blank" rel="noreferrer">
+              Commit {otter.commit.slice(0, 7)}
+            </a>
+          ) : (
+            <>Commit {otter.commit.slice(0, 7)}</>
+          )}
+        </Row>
+      )}
+      <Row term="Result">
+        <Verdict check={check} />
+      </Row>
+    </dl>
+  );
+}
+
+/** A hash in two halves of 32 characters. When the line is too short, it breaks in the middle. */
+function Hash({ value }: { value: string }) {
+  const middle = Math.ceil(value.length / 2);
+  return (
+    <span className="hash">
+      {value.slice(0, middle)}
+      <wbr />
+      {value.slice(middle)}
+    </span>
+  );
+}
+
+function Verdict({ check }: { check: BuildCheck | null }) {
+  if (!check) return <Loading />;
+  const statusUrl = otterStatusUrl(NETWORK, FOREVERINK_PROGRAM_ADDRESS);
+  const source = statusUrl && (
+    <>
+      {" "}
+      <a className="text-link" href={statusUrl} target="_blank" rel="noreferrer">
+        OtterSec status
+      </a>
+    </>
+  );
+  const otter = typeof check.otter === "object" ? check.otter : null;
+  if (!check.chainHash || !otter) {
+    return <>No result. Reload the page to try again.{source}</>;
+  }
+  if (!otter.executableHash) return <>Not verified.{source}</>;
+  if (otter.executableHash !== check.chainHash) {
+    return (
+      <>
+        <strong className="check-bad">No match.</strong> The program changed after the last verified
+        build. Do not count on it until a new check passes.{source}
+      </>
+    );
+  }
+  return (
+    <>
+      <strong className="check-ok">Match.</strong> The program on Solana comes from this version of
+      the code.
+      {otter.verifiedAt !== null && (
+        <> OtterSec checked it on {formatFullDate(otter.verifiedAt)}.</>
+      )}
+      {source}
+    </>
+  );
+}
+
 function TryIt({ config }: { config: Config | null }) {
   const royalty = config ? formatPercent(config.royaltyBps) : null;
   const cost = estimatePostCost("x".repeat(40), false);
@@ -694,6 +895,11 @@ function CheckIt({ config }: { config: Config | null }) {
             idl/foreverink.json
           </a>
           {NETWORK !== "localnet" && " in the repository."}
+        </Row>
+        <Row term="Verified build">
+          <a className="text-link" href={aboutHref("verified-program")}>
+            See the live check
+          </a>
         </Row>
         <Row term="Post collection">
           {config ? <AddressLink address={config.collection} /> : <Loading />}
