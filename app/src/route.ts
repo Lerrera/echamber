@@ -1,12 +1,21 @@
 // A small router on the URL hash. The app is a static site, so it cannot use server paths.
-// Links:  #/  #/bag  #/post/<address>  #/profile/<address>
+// Links:  #/  #/bag  #/about  #/about/<page>  #/post/<address>  #/profile/<address>
 // The router keeps the scroll position of each page. Thus, "Back" returns to the same place.
 import { useEffect, useLayoutEffect, useState } from "react";
 import { isAddress, type Address } from "@solana/kit";
 
+/** The pages of the about section, in reading order. "overview" has the link #/about. */
+export const ABOUT_PAGES = ["overview", "how-it-works", "try-it", "future"] as const;
+
+export type AboutPage = (typeof ABOUT_PAGES)[number];
+
+const isAboutPage = (value: string): value is AboutPage =>
+  (ABOUT_PAGES as readonly string[]).includes(value);
+
 export type Route =
   | { kind: "feed" }
   | { kind: "bag" }
+  | { kind: "about"; page: AboutPage }
   | { kind: "post"; address: Address }
   | { kind: "profile"; address: Address }
   | { kind: "missing" };
@@ -15,6 +24,11 @@ export function parseHash(hash: string): Route {
   const [page, value, ...rest] = hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   if (!page) return { kind: "feed" };
   if (page === "bag" && !value) return { kind: "bag" };
+  // An unknown about page (for example an old link) opens the first page, not the feed.
+  if (page === "about") {
+    const about = value ?? "overview";
+    return { kind: "about", page: rest.length === 0 && isAboutPage(about) ? about : "overview" };
+  }
   if (value && rest.length === 0 && isAddress(value)) {
     if (page === "post") return { kind: "post", address: value };
     if (page === "profile") return { kind: "profile", address: value };
@@ -29,6 +43,8 @@ export function hrefFor(route: Route): string {
       return "#/";
     case "bag":
       return "#/bag";
+    case "about":
+      return route.page === "overview" ? "#/about" : `#/about/${route.page}`;
     case "post":
       return `#/post/${route.address}`;
     case "profile":
@@ -38,6 +54,7 @@ export function hrefFor(route: Route): string {
 
 export const postHref = (address: Address) => hrefFor({ kind: "post", address });
 export const profileHref = (address: Address) => hrefFor({ kind: "profile", address });
+export const aboutHref = (page: AboutPage) => hrefFor({ kind: "about", page });
 
 /** Returns a full link to a post, for example to share it. */
 export function postUrl(address: Address): string {

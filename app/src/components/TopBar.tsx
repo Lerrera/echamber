@@ -22,7 +22,14 @@ type TopBarProps = {
   profile: ProfileEntry | null;
 };
 
-export function TopBar({ client, profile }: TopBarProps) {
+export function TopBar({
+  client,
+  profile,
+  onAbout,
+}: TopBarProps & {
+  /** True while a page of the about section is open. */
+  onAbout: boolean;
+}) {
   const [settings, setSettings] = useState(false);
   return (
     <header className="topbar">
@@ -45,6 +52,9 @@ export function TopBar({ client, profile }: TopBarProps) {
           </span>
         )}
         <div className="topbar-actions">
+          <a href="#/about" className="text-button" aria-current={onAbout ? "true" : undefined}>
+            About
+          </a>
           <button type="button" className="text-button" onClick={() => setSettings(true)}>
             Settings
           </button>

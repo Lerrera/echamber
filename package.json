@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "license": "Apache-2.0",
   "private": true,
-  "description": "Fully on-chain social posts on Solana",
+  "description": "A permanent public ledger of posts on Solana",
   "scripts": {
     "fixtures": "bash scripts/fetch-fixtures.sh",
     "build": "cargo-build-sbf --manifest-path programs/echamber/Cargo.toml",

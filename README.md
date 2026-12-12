@@ -1,6 +1,8 @@
 # echamber
 
-echamber is a social protocol on Solana. All post data is on-chain.
+echamber is a permanent public ledger on Solana. It is not a social network. All post data is on-chain.
+
+A social network needs fast and free posts. echamber does not. Each post costs SOL: rent and the Metaplex Core fee (see [Costs](#costs)). This cost is the price of a permanent record.
 
 Each post is a [Metaplex Core](https://developers.metaplex.com/core) NFT. The NFT keeps the post text on-chain. The protocol does not use IPFS, Arweave, or a backend server.
 
@@ -8,7 +10,11 @@ Users can transfer and sell posts like other NFTs. A resale royalty goes to the 
 
 v1 contains posts, replies, and profiles. It does not contain likes. Paid likes are planned for a later version.
 
-The program, this repository, and all frontends are open source. Anyone can operate a frontend or an indexer with any Solana RPC.
+## Open source
+
+The program, this repository, and the app are open source. The program on Solana is the source of truth. The app is not. The app only reads the program and sends transactions to it.
+
+Anyone can make a different website, app, bot, or indexer for the same posts with any Solana RPC. A new interface does not change the program or the posts.
 
 ## Design
 
