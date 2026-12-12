@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copies the Metaplex Core program from mainnet. `anchor test` loads it into the local validator.
+# Copies the Metaplex Core program from mainnet. `npm test` loads it into the local validator.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p tests/fixtures

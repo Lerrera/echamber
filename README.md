@@ -1,5 +1,4 @@
 # echamber
-<<<<<<< HEAD
 
 echamber is a social protocol on Solana. All post data is on-chain.
 
@@ -115,7 +114,7 @@ npm run dev       # Starts a development server.
 npm run build     # Makes the static site in app/dist/.
 ```
 
-Set these values in `app/.env` before the build:
+Set these values in `app/.env` before the build. Copy `app/.env.example` to start:
 
 | Variable | Default | Description |
 |---|---|---|
@@ -165,9 +164,9 @@ Metaplex Core adds a create fee of 0.0015 SOL to each new asset. This fee is not
 ## Open decisions
 
 - The holder of the program upgrade authority. Recommendation: use a Squads multisig first. Then make the program immutable.
-- The license.
 - The price and the split of paid likes, when a later version adds them.
 - A platform token. v1 does not include a token. Get legal advice before you add a token.
-# echamber
-=======
->>>>>>> e3e7f22a28b5ac1eccea5462c395985ce7962dfd
+
+## License
+
+echamber is licensed under the [Apache License 2.0](LICENSE). This applies to the program, the app, the scripts, and the tests.
