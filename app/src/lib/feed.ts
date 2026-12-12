@@ -5,6 +5,7 @@
 import {
   getBase58Decoder,
   getBase64Encoder,
+  isAddress,
   type Address,
   type Base58EncodedBytes,
   type Rpc,
@@ -128,6 +129,39 @@ export async function loadPosts(rpc: EchamberRpc, refs: PostRef[]): Promise<Post
     });
   }
   return posts;
+}
+
+/**
+ * Loads one post from its address, for example from a shared link.
+ * Returns null if the account is not a live echamber post.
+ */
+export async function loadPost(rpc: EchamberRpc, address: Address): Promise<Post | null> {
+  const [{ value: account }, collection] = await Promise.all([
+    rpc.getAccountInfo(address, { encoding: "base64" }).send(),
+    fetchEchamberConfig(rpc).then((config) => config.collection),
+  ]);
+  if (!account) return null;
+  const asset = decodeCoreAsset({
+    address,
+    data: base64.encode(account.data[0]) as Uint8Array,
+    owner: account.owner,
+    lamports: account.lamports,
+  });
+  if (!asset || asset.collection !== collection) return null;
+  const { author, index } = asset.attributes;
+  if (!author || !isAddress(author) || !index || !/^\d+$/.test(index)) return null;
+  // Do not trust the attributes alone. The address must be the post PDA of the author.
+  const expected = await postAddress(author, BigInt(index));
+  if (expected !== address) return null;
+  return {
+    address,
+    authorProfile: author,
+    index: BigInt(index),
+    text: asset.attributes.text ?? "",
+    createdAt: Number(asset.attributes.created_at ?? 0),
+    parent: (asset.attributes.parent as Address | undefined) ?? null,
+    owner: asset.owner,
+  };
 }
 
 function newestFirst(a: Post, b: Post): number {
