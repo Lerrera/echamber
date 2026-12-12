@@ -2,6 +2,9 @@
 import { CHAIN } from "./config";
 import { utf8Length } from "./lib";
 
+/** The source code of the program and this app. */
+export const SOURCE_URL = "https://github.com/Lerrera/echamber";
+
 /** "solana:devnet" gives "devnet". */
 export const NETWORK = CHAIN.replace(/^solana:/, "");
 

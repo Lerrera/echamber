@@ -3,6 +3,7 @@ import { address, type Address } from "@solana/kit";
 import { useConnectedWallet } from "@solana/kit-plugin-wallet/react";
 import { useClient } from "@solana/react";
 import { rpcUrl, type AppClient } from "./client";
+import { About } from "./components/About";
 import { Compose } from "./components/Compose";
 import { BackIcon } from "./components/icons";
 import { PostRow, type PostVariant } from "./components/PostRow";
@@ -148,6 +149,17 @@ export function App() {
       break;
     }
 
+    case "about":
+      content = (
+        <About
+          page={route.page}
+          config={data?.config ?? null}
+          connected={wallet !== null}
+          hasProfile={!!mine}
+        />
+      );
+      break;
+
     case "post":
       content = (
         <Thread
@@ -205,7 +217,7 @@ export function App() {
 
   return (
     <>
-      <TopBar client={client} profile={mine} />
+      <TopBar client={client} profile={mine} onAbout={route.kind === "about"} />
       <main className="page">{content}</main>
       <Toast status={tx.status} onDismiss={tx.dismiss} />
     </>
@@ -217,7 +229,10 @@ function Intro() {
   return (
     <p className="intro">
       Every post here is an NFT on Solana. The text lives on-chain, not on a server. Nobody can edit
-      it. Hold it, sell it, or burn it. Connect a wallet to post.
+      it. Hold it, sell it, or burn it. Connect a wallet to post.{" "}
+      <a className="text-link" href="#/about">
+        How it works
+      </a>
     </p>
   );
 }
