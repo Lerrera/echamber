@@ -16,6 +16,7 @@ import { Dialog } from "./Dialog";
 import { MoreIcon } from "./icons";
 import { Menu } from "./Menu";
 import { PostText } from "./PostText";
+import { TxNote } from "./TxNote";
 
 export type PostVariant = "feed" | "parent" | "focus";
 
@@ -36,7 +37,7 @@ type PostRowProps = {
 };
 
 /** Clicks on these elements do not open the post. */
-const INTERACTIVE = "a, button, input, textarea, label, dialog, [role='menu']";
+const INTERACTIVE = "a, button, input, textarea, label, dialog, [role='menu'], .tx-note";
 
 export function PostRow(props: PostRowProps) {
   const { post, author, holder, wallet, tx, variant = "feed" } = props;
@@ -49,6 +50,7 @@ export function PostRow(props: PostRowProps) {
   // The author profile can move to a new wallet. Thus, compare with its current authority.
   const authorHolds = author !== undefined && post.owner === author.data.authority;
   const volume = volumeOf(post.text);
+  const source = `post:${post.address}`;
 
   const open = (event: MouseEvent) => {
     if (variant === "focus") return;
@@ -165,11 +167,18 @@ export function PostRow(props: PostRowProps) {
             )}
           </footer>
         )}
+        <TxNote tx={tx} source={source} />
       </div>
 
       {isHolder && (
         <>
-          <SendDialog open={sendOpen} onClose={() => setSendOpen(false)} post={post} tx={tx} />
+          <SendDialog
+            open={sendOpen}
+            onClose={() => setSendOpen(false)}
+            post={post}
+            tx={tx}
+            source={source}
+          />
           <Dialog open={burnOpen} onClose={() => setBurnOpen(false)} title="Burn this post?">
             <p>
               The NFT and its text leave the chain for good. Nobody can bring it back. Replies to it
@@ -185,7 +194,7 @@ export function PostRow(props: PostRowProps) {
                 disabled={tx.pending}
                 onClick={() => {
                   setBurnOpen(false);
-                  void tx.run({ pending: "Burning…", done: "Burned." }, (client) =>
+                  void tx.run(source, { pending: "Burning…", done: "Burned." }, (client) =>
                     burnPost(client, post.address),
                   );
                 }}
@@ -205,6 +214,7 @@ function SendDialog(props: {
   onClose: () => void;
   post: Post;
   tx: TransactionRunner;
+  source: string;
 }) {
   const [to, setTo] = useState("");
   const valid = isAddress(to) && to !== props.post.owner;
@@ -220,7 +230,7 @@ function SendDialog(props: {
           event.preventDefault();
           if (!valid) return;
           close();
-          void props.tx.run({ pending: "Sending…", done: "Sent." }, (client) =>
+          void props.tx.run(props.source, { pending: "Sending…", done: "Sent." }, (client) =>
             transferPost(client, props.post.address, to),
           );
         }}

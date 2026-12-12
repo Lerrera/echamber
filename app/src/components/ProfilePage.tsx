@@ -13,6 +13,7 @@ import {
 } from "../lib";
 import { ProfileForm } from "./ProfileForm";
 import { Skeleton } from "./Skeleton";
+import { TxNote } from "./TxNote";
 
 type ProfilePageProps = {
   profile: ProfileEntry;
@@ -80,6 +81,8 @@ export function ProfilePage({
             )}
           </>
         )}
+        {/* Outside the form: the form closes after the save. */}
+        <TxNote tx={tx} source="profile" />
         {isMine && <Owner profile={profile} rpc={rpc} tx={tx} refreshKey={refreshKey} />}
       </section>
 
@@ -114,14 +117,17 @@ function Owner({ profile, rpc, tx, refreshKey }: Omit<ProfilePageProps, "isMine"
           className="button primary"
           disabled={!earnings || tx.pending}
           onClick={() =>
-            void tx.run({ pending: "Withdrawing…", done: "Earnings withdrawn." }, (client) =>
-              withdrawEarnings(client, profile.address),
+            void tx.run(
+              "withdraw",
+              { pending: "Withdrawing…", done: "Earnings withdrawn." },
+              (client) => withdrawEarnings(client, profile.address),
             )
           }
         >
           Withdraw
         </button>
       </div>
+      <TxNote tx={tx} source="withdraw" />
 
       <details className="disclosure">
         <summary>Move this profile to a different wallet</summary>
@@ -137,8 +143,10 @@ function Owner({ profile, rpc, tx, refreshKey }: Omit<ProfilePageProps, "isMine"
                 className="button"
                 disabled={tx.pending}
                 onClick={() =>
-                  void tx.run({ pending: "Cancelling…", done: "Move cancelled." }, (client) =>
-                    proposeProfileAuthority(client, profile.address, null),
+                  void tx.run(
+                    "move",
+                    { pending: "Cancelling…", done: "Move cancelled." },
+                    (client) => proposeProfileAuthority(client, profile.address, null),
                   )
                 }
               >
@@ -152,7 +160,7 @@ function Owner({ profile, rpc, tx, refreshKey }: Omit<ProfilePageProps, "isMine"
             onSubmit={(event) => {
               event.preventDefault();
               if (!moveValid) return;
-              void tx.run({ pending: "Proposing…", done: "Move proposed." }, (client) =>
+              void tx.run("move", { pending: "Proposing…", done: "Move proposed." }, (client) =>
                 proposeProfileAuthority(client, profile.address, moveTo as Address),
               );
             }}
@@ -185,6 +193,8 @@ function Owner({ profile, rpc, tx, refreshKey }: Omit<ProfilePageProps, "isMine"
             </div>
           </form>
         )}
+        {/* After the end of both parts: a proposal or a cancel swaps them. */}
+        <TxNote tx={tx} source="move" />
       </details>
     </div>
   );

@@ -464,10 +464,10 @@ a.text-button[aria-current] {
   padding: 0 20px;
 }
 
-/* Room for the toast under the last item. */
+/* Space under the last item. */
 .page,
 .feed-list > .column {
-  padding-bottom: 120px;
+  padding-bottom: 48px;
 }
 
 /* On the feed, the page does not scroll. The top bar, the post box, and the tabs stay in place.
@@ -1580,61 +1580,64 @@ a.tag:hover {
   width: 60%;
 }
 
-/* ---------------------------------------------------------------- Toast */
+/* ---------------------------------------------------------------- Transaction notes */
 
-.toast-region {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 18px;
-  z-index: 30;
-  display: flex;
-  justify-content: center;
-  padding: 0 12px;
-  pointer-events: none;
-}
-
-.toast {
-  pointer-events: auto;
+/* The state of a transaction, in the page next to the control that started it.
+   The left line is black while the transaction waits, blue after success, and red after a failure. */
+.tx-note {
   display: flex;
   align-items: center;
   gap: 10px;
-  max-width: 560px;
-  padding: 10px 16px;
-  background: var(--ink);
-  color: var(--page);
-  font-weight: 600;
+  min-height: 30px;
+  padding: 2px 0 2px 12px;
+  border-left: 3px solid var(--ink);
   font-size: 14px;
+  font-weight: 600;
+  cursor: auto;
 }
 
-.toast.done {
-  box-shadow: inset 4px 0 0 var(--accent);
-  padding-left: 20px;
+.tx-note.done {
+  border-left-color: var(--accent);
 }
 
-.toast.failed {
-  padding-right: 6px;
-  background: var(--danger);
+.tx-note.failed {
+  border-left-color: var(--danger);
 }
 
-.toast.failed span {
+.tx-note-text {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.toast .icon-button {
+.tx-note .icon-button {
   flex: none;
-  color: var(--page);
 }
 
-.toast .icon-button:hover {
-  background: rgb(255 255 255 / 0.15);
-  color: var(--page);
+/* These parents are not flex columns with a gap. */
+.feed-head .column > .tx-note {
+  margin-top: 16px;
+}
+
+.disclosure > .tx-note {
+  margin-top: 14px;
+}
+
+/* Screen readers read this text. It is not visible. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .spinner {
+  flex: none;
   width: 13px;
   height: 13px;
-  border: 2px solid var(--page);
+  border: 2px solid var(--ink);
   border-right-color: transparent;
   border-radius: 50%;
   animation: spin 800ms linear infinite;

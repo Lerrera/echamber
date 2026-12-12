@@ -4,6 +4,7 @@ import type { TransactionRunner } from "../hooks";
 import type { ImageStage } from "../image/post-image";
 import { createPost, utf8Length, type Post, type ProfileEntry } from "../lib";
 import { estimatePostCost, formatCost, volumeOf } from "../ui";
+import { TxNote } from "./TxNote";
 
 const STAGE_LABELS: Record<ImageStage, string> = {
   drawing: "Drawing the image…",
@@ -50,6 +51,7 @@ export function Compose({
   const empty = text.trim().length === 0;
   const blocked = profile === null;
   const cost = estimatePostCost(text || " ", replyTo !== null, withImage);
+  const source = replyTo ? "reply" : "compose";
 
   // Grow the box with the text.
   useLayoutEffect(() => {
@@ -62,6 +64,7 @@ export function Compose({
   const submit = async () => {
     if (!profile || empty || over || tx.pending) return;
     const post = await tx.run(
+      source,
       { pending: replyTo ? "Replying…" : "Posting…", done: replyTo ? "Reply posted." : "Posted." },
       (client, step) =>
         createPost(client, {
@@ -141,6 +144,7 @@ export function Compose({
             {cost !== null && <span className="price">{formatCost(cost)}</span>}
           </button>
         </div>
+        <TxNote tx={tx} source={source} />
         {withImage && preview && !empty && (
           <ImagePreview text={text} parent={replyTo?.text ?? null} />
         )}
