@@ -56,11 +56,18 @@ export function useForeverinkData(rpc: ForeverinkRpc, wallet: Address | null) {
   };
 }
 
+/**
+ * The state of the last transaction. `source` names the control that started it.
+ * The `TxNote` with the same `source` shows the state next to that control.
+ */
 export type TxStatus =
   | { state: "idle" }
-  | { state: "pending"; label: string; wallet: boolean }
-  | { state: "done"; label: string; id: number }
-  | { state: "failed"; message: string; id: number };
+  | { state: "pending"; source: string; label: string; wallet: boolean }
+  | { state: "done"; source: string; label: string; id: number }
+  | { state: "failed"; source: string; message: string; id: number };
+
+/** A "done" message goes away after this time. Errors stay until the user closes them. */
+const DONE_MS = 3500;
 
 /**
  * Runs one transaction at a time with the connected wallet.
@@ -72,30 +79,45 @@ export function useTransaction(onDone: () => void) {
   const [status, setStatus] = useState<TxStatus>({ state: "idle" });
   const counter = useRef(0);
 
+  const doneId = status.state === "done" ? status.id : null;
+  useEffect(() => {
+    if (doneId === null) return;
+    const timer = setTimeout(
+      () =>
+        setStatus((current) =>
+          current.state === "done" && current.id === doneId ? { state: "idle" } : current,
+        ),
+      DONE_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [doneId]);
+
   /**
+   * `source` names the control that starts the transaction. Its `TxNote` shows the state.
    * `labels.pending` shows while the wallet signs and the network confirms.
    * `labels.done` shows after success. Returns the result of `send`, or `undefined` after a failure.
    * `send` can call `step` to show a step before the wallet, for example an upload.
    * The pending label comes back when `step` gets `null`.
    */
   async function run<T>(
+    source: string,
     labels: { pending: string; done: string },
     send: (client: ForeverinkClient, step: (label: string | null) => void) => Promise<T>,
   ): Promise<T | undefined> {
     const step = (label: string | null) =>
       setStatus(
         label === null
-          ? { state: "pending", label: labels.pending, wallet: true }
-          : { state: "pending", label, wallet: false },
+          ? { state: "pending", source, label: labels.pending, wallet: true }
+          : { state: "pending", source, label, wallet: false },
       );
     step(null);
     try {
       const result = await send(sendingClient(connected?.supportedTransactionVersions), step);
-      setStatus({ state: "done", label: labels.done, id: ++counter.current });
+      setStatus({ state: "done", source, label: labels.done, id: ++counter.current });
       onDone();
       return result;
     } catch (error) {
-      setStatus({ state: "failed", message: describeError(error), id: ++counter.current });
+      setStatus({ state: "failed", source, message: describeError(error), id: ++counter.current });
       return undefined;
     }
   }

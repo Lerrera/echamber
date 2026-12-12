@@ -10,8 +10,8 @@ import { PostRow, type PostVariant } from "./components/PostRow";
 import { ProfileForm } from "./components/ProfileForm";
 import { ProfilePage } from "./components/ProfilePage";
 import { Skeleton } from "./components/Skeleton";
-import { Toast } from "./components/Toast";
 import { TopBar } from "./components/TopBar";
+import { TxAnnouncer, TxNote } from "./components/TxNote";
 import { useForeverinkData, useNow, useStoredFlag, useThread, useTransaction } from "./hooks";
 import { acceptProfileAuthority, shortAddress, type Post, type ProfileEntry } from "./lib";
 import { goBack, hrefFor, postHref, useRoute, useScrollMemory } from "./route";
@@ -120,6 +120,8 @@ export function App() {
               {pending.map((profile) => (
                 <PendingMove key={profile.address} profile={profile} tx={tx} />
               ))}
+              {/* Outside the banner: the banner goes away after the move. */}
+              <TxNote tx={tx} source="accept" />
               {wallet && data && !mine && pending.length === 0 && (
                 <section className="setup">
                   <h2 className="setup-title">Pick a name. Then post.</h2>
@@ -130,6 +132,8 @@ export function App() {
                   <ProfileForm tx={tx} />
                 </section>
               )}
+              {/* Outside the setup: the setup goes away when the profile exists. */}
+              <TxNote tx={tx} source="profile" />
               {/* Always one box in the same place, so that a draft stays while the user connects. */}
               <Compose
                 profile={mine}
@@ -269,7 +273,7 @@ export function App() {
     <div className={feedLayout ? "shell fixed" : "shell"}>
       <TopBar client={client} profile={mine} onAbout={route.kind === "about"} />
       <main className={feedLayout ? "feed" : "page"}>{content}</main>
-      <Toast status={tx.status} onDismiss={tx.dismiss} />
+      <TxAnnouncer status={tx.status} />
     </div>
   );
 }
@@ -292,8 +296,10 @@ function PendingMove({
         className="button primary"
         disabled={tx.pending}
         onClick={() =>
-          void tx.run({ pending: "Accepting…", done: "The profile is yours now." }, (client) =>
-            acceptProfileAuthority(client, profile.address),
+          void tx.run(
+            "accept",
+            { pending: "Accepting…", done: "The profile is yours now." },
+            (client) => acceptProfileAuthority(client, profile.address),
           )
         }
       >

@@ -26,7 +26,7 @@ export function ProfileForm({ tx, profile, onDone, onCancel }: ProfileFormProps)
   const submit = async () => {
     if (!valid || tx.pending) return;
     const ok = profile
-      ? await tx.run({ pending: "Saving…", done: "Profile saved." }, async (client) => {
+      ? await tx.run("profile", { pending: "Saving…", done: "Profile saved." }, async (client) => {
           await updateProfile(client, profile.address, {
             displayName: name.trim() === profile.data.displayName ? null : name.trim(),
             bio: bio === profile.data.bio ? null : bio,
@@ -34,6 +34,7 @@ export function ProfileForm({ tx, profile, onDone, onCancel }: ProfileFormProps)
           return true;
         })
       : await tx.run(
+          "profile",
           { pending: "Creating profile…", done: "Profile created. Post away." },
           async (client) => {
             await createProfile(client, name.trim(), bio);
