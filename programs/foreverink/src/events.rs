@@ -72,8 +72,14 @@ pub fn emit_cpi(event_authority: &AccountView, event: &[u8]) -> ProgramResult {
     let mut data = Vec::with_capacity(8 + event.len());
     data.extend_from_slice(&EVENT_IX_TAG_LE);
     data.extend_from_slice(event);
-    let accounts = [InstructionAccount::readonly_signer(event_authority.address())];
-    let instruction = InstructionView { program_id: &ID, accounts: &accounts, data: &data };
+    let accounts = [InstructionAccount::readonly_signer(
+        event_authority.address(),
+    )];
+    let instruction = InstructionView {
+        program_id: &ID,
+        accounts: &accounts,
+        data: &data,
+    };
     let bump = [EVENT_AUTHORITY_BUMP];
     let seeds = [Seed::from(EVENT_AUTHORITY_SEED), Seed::from(&bump)];
     invoke_signed(&instruction, &[event_authority], &[Signer::from(&seeds)])

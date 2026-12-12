@@ -64,15 +64,34 @@ pub fn create_pda_account(
     let rent = Rent::get()?.try_minimum_balance(space)?;
     let current = account.lamports();
     if current == 0 {
-        return CreateAccount { from: payer, to: account, lamports: rent, space: space as u64, owner: &ID }
-            .invoke_signed(&signers);
+        return CreateAccount {
+            from: payer,
+            to: account,
+            lamports: rent,
+            space: space as u64,
+            owner: &ID,
+        }
+        .invoke_signed(&signers);
     }
     let missing = rent.saturating_sub(current);
     if missing > 0 {
-        Transfer { from: payer, to: account, lamports: missing }.invoke()?;
+        Transfer {
+            from: payer,
+            to: account,
+            lamports: missing,
+        }
+        .invoke()?;
     }
-    Allocate { account, space: space as u64 }.invoke_signed(&signers)?;
-    Assign { account, owner: &ID }.invoke_signed(&signers)
+    Allocate {
+        account,
+        space: space as u64,
+    }
+    .invoke_signed(&signers)?;
+    Assign {
+        account,
+        owner: &ID,
+    }
+    .invoke_signed(&signers)
 }
 
 /// Checks that this program owns the account and that the data starts with the discriminator.

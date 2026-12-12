@@ -33,6 +33,24 @@ pub fn push_base58(out: &mut Vec<u8>, input: &[u8; 32]) {
     }
 }
 
+const BASE64URL_ALPHABET: &[u8; 64] =
+    b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+/// Appends the base64url text of 32 bytes, without padding (43 characters).
+/// Arweave writes transaction ids in this form.
+pub fn push_base64url(out: &mut Vec<u8>, input: &[u8; 32]) {
+    for chunk in input.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = chunk.get(1).copied().unwrap_or(0) as u32;
+        let b2 = chunk.get(2).copied().unwrap_or(0) as u32;
+        let n = (b0 << 16) | (b1 << 8) | b2;
+        // A full chunk gives 4 characters. The last chunk of 2 bytes gives 3 characters.
+        for i in 0..chunk.len() + 1 {
+            out.push(BASE64URL_ALPHABET[((n >> (18 - 6 * i)) & 63) as usize]);
+        }
+    }
+}
+
 /// Appends the decimal text of a number.
 pub fn push_u64(out: &mut Vec<u8>, mut value: u64) {
     let mut buffer = [0u8; 20];
@@ -69,8 +87,14 @@ mod tests {
 
     #[test]
     fn base58_addresses() {
-        assert_eq!(base58(crate::ID.as_array()), "A6oghkdCr626usr2VaC3qfeGkRemefNURZDogr3F39JU");
-        assert_eq!(base58(MPL_CORE_ID.as_array()), "CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d");
+        assert_eq!(
+            base58(crate::ID.as_array()),
+            "A6oghkdCr626usr2VaC3qfeGkRemefNURZDogr3F39JU"
+        );
+        assert_eq!(
+            base58(MPL_CORE_ID.as_array()),
+            "CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d"
+        );
         assert_eq!(base58(&[0; 32]), "11111111111111111111111111111111");
         let mut one = [0u8; 32];
         one[31] = 1;
@@ -89,6 +113,20 @@ mod tests {
             let expected = solana_address::Address::new_from_array(value).to_string();
             assert_eq!(base58(&value), expected);
         }
+    }
+
+    #[test]
+    fn base64url_arweave_id() {
+        let id: [u8; 32] = [
+            85, 76, 226, 32, 170, 91, 87, 127, 245, 216, 217, 100, 22, 132, 70, 244, 230, 209, 35,
+            210, 91, 131, 152, 17, 242, 22, 83, 9, 176, 21, 141, 89,
+        ];
+        let mut out = Vec::new();
+        push_base64url(&mut out, &id);
+        assert_eq!(out, b"VUziIKpbV3_12NlkFoRG9ObRI9Jbg5gR8hZTCbAVjVk");
+        let mut zeros = Vec::new();
+        push_base64url(&mut zeros, &[0; 32]);
+        assert_eq!(zeros.len(), 43);
     }
 
     #[test]

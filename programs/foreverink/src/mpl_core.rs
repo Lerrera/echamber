@@ -11,6 +11,7 @@ use pinocchio::{
 use crate::borsh::Writer;
 use crate::constants::MPL_CORE_ID;
 
+const UPDATE_COLLECTION_V1: u8 = 16;
 const CREATE_V2: u8 = 20;
 const CREATE_COLLECTION_V2: u8 = 21;
 
@@ -51,8 +52,68 @@ pub fn create_collection_v2(
         InstructionAccount::writable_signer(payer.address()),
         InstructionAccount::readonly(system_program.address()),
     ];
-    let instruction = InstructionView { program_id: &MPL_CORE_ID, accounts: &accounts, data: &data };
-    invoke_signed(&instruction, &[collection, update_authority, payer, system_program], signers)
+    let instruction = InstructionView {
+        program_id: &MPL_CORE_ID,
+        accounts: &accounts,
+        data: &data,
+    };
+    invoke_signed(
+        &instruction,
+        &[collection, update_authority, payer, system_program],
+        signers,
+    )
+}
+
+/// Changes the name, the uri, or both, of the collection. `None` keeps the current value.
+/// The update authority of the collection (the core authority PDA) signs.
+/// The payer pays for the extra rent when the collection account grows.
+pub fn update_collection_v1(
+    collection: &AccountView,
+    payer: &AccountView,
+    update_authority: &AccountView,
+    system_program: &AccountView,
+    mpl_core_program: &AccountView,
+    name: Option<&str>,
+    uri: Option<&str>,
+    signers: &[Signer],
+) -> ProgramResult {
+    let mut data =
+        Vec::with_capacity(1 + 2 * (1 + 4) + name.map_or(0, str::len) + uri.map_or(0, str::len));
+    data.push(UPDATE_COLLECTION_V1);
+    for value in [name, uri] {
+        match value {
+            Some(value) => {
+                data.push(SOME);
+                data.put_str(value.as_bytes());
+            }
+            None => data.push(NONE),
+        }
+    }
+    let accounts = [
+        InstructionAccount::writable(collection.address()),
+        InstructionAccount::writable_signer(payer.address()),
+        InstructionAccount::readonly_signer(update_authority.address()),
+        InstructionAccount::readonly(&MPL_CORE_ID), // no new update authority
+        InstructionAccount::readonly(system_program.address()),
+        InstructionAccount::readonly(&MPL_CORE_ID), // no log wrapper
+    ];
+    let instruction = InstructionView {
+        program_id: &MPL_CORE_ID,
+        accounts: &accounts,
+        data: &data,
+    };
+    invoke_signed(
+        &instruction,
+        &[
+            collection,
+            payer,
+            update_authority,
+            mpl_core_program,
+            system_program,
+            mpl_core_program,
+        ],
+        signers,
+    )
 }
 
 /// One string attribute of a post. The value is raw UTF-8 or a value that `write` appends.
@@ -140,8 +201,11 @@ pub fn create_v2(accounts: CreateV2Accounts, data: &[u8], signers: &[Signer]) ->
         InstructionAccount::readonly(accounts.system_program.address()),
         InstructionAccount::readonly(&MPL_CORE_ID), // no log wrapper
     ];
-    let instruction =
-        InstructionView { program_id: &MPL_CORE_ID, accounts: &instruction_accounts, data };
+    let instruction = InstructionView {
+        program_id: &MPL_CORE_ID,
+        accounts: &instruction_accounts,
+        data,
+    };
     invoke_signed(
         &instruction,
         &[
@@ -178,7 +242,10 @@ mod tests {
         let data = post_create_data(
             b"hi",
             b"",
-            &[(b"text", AttributeValue::Text(b"hi")), (b"index", AttributeValue::U64(12))],
+            &[
+                (b"text", AttributeValue::Text(b"hi")),
+                (b"index", AttributeValue::U64(12)),
+            ],
             500,
             &profile,
         );
@@ -186,7 +253,9 @@ mod tests {
         expected.extend_from_slice(&[1, 2, 0, 0, 0]); // Some(plugins), 2 plugins
         expected.extend_from_slice(&[6, 2, 0, 0, 0]); // Attributes, 2 attributes
         expected.extend_from_slice(&[4, 0, 0, 0, b't', b'e', b'x', b't', 2, 0, 0, 0, b'h', b'i']);
-        expected.extend_from_slice(&[5, 0, 0, 0, b'i', b'n', b'd', b'e', b'x', 2, 0, 0, 0, b'1', b'2']);
+        expected.extend_from_slice(&[
+            5, 0, 0, 0, b'i', b'n', b'd', b'e', b'x', 2, 0, 0, 0, b'1', b'2',
+        ]);
         expected.extend_from_slice(&[1, 0]); // authority: Some(None)
         expected.extend_from_slice(&[0, 0xf4, 0x01, 1, 0, 0, 0]); // Royalties, 500 bps, 1 creator
         expected.extend_from_slice(&[3; 32]);
@@ -203,7 +272,10 @@ mod tests {
         data[33] = UPDATE_AUTHORITY_COLLECTION;
         data[34..66].copy_from_slice(&[5; 32]);
         assert!(is_asset_in_collection(&data, &collection));
-        assert!(!is_asset_in_collection(&data, &Address::new_from_array([6; 32])));
+        assert!(!is_asset_in_collection(
+            &data,
+            &Address::new_from_array([6; 32])
+        ));
         assert!(!is_asset_in_collection(&data[..60], &collection));
         // A burned asset has only the key byte.
         assert!(!is_asset_in_collection(&[0], &collection));

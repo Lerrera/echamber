@@ -2,15 +2,15 @@
  * Program IDL in camelCase format in order to be used in JS/TS.
  *
  * Note that this is only a type helper and is not the actual IDL. The original
- * IDL can be found at `target/idl/echamber.json`.
+ * IDL can be found at `target/idl/foreverink.json`.
  */
-export type Echamber = {
+export type Foreverink = {
   "address": "A6oghkdCr626usr2VaC3qfeGkRemefNURZDogr3F39JU",
   "metadata": {
-    "name": "echamber",
+    "name": "foreverink",
     "version": "0.1.0",
     "spec": "0.1.0",
-    "description": "Fully on-chain social posts as Metaplex Core assets, with paid likes"
+    "description": "A permanent public ledger of posts on Solana, as Metaplex Core assets"
   },
   "instructions": [
     {
@@ -228,8 +228,24 @@ export type Echamber = {
         {
           "name": "text",
           "type": "string"
+        },
+        {
+          "name": "image",
+          "docs": [
+            "The Arweave id of the metadata JSON of the post. `None` creates a post without an image.",
+            "With an id, the Core `uri` is `config.uri_prefix + base64url(id)`."
+          ],
+          "type": {
+            "option": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
         }
-      ]
+      ],
+      "docs": []
     },
     {
       "name": "createProfile",
@@ -504,6 +520,108 @@ export type Echamber = {
       "args": []
     },
     {
+      "name": "updateCollection",
+      "docs": [
+        "Changes the name, the uri, or both, of the post collection. `None` keeps the current value."
+      ],
+      "discriminator": [
+        97,
+        70,
+        36,
+        49,
+        138,
+        12,
+        199,
+        239
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "docs": [
+            "Pays the extra rent when the collection account grows."
+          ],
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "collection",
+          "writable": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "coreAuthority",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  114,
+                  101,
+                  95,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "mplCoreProgram",
+          "address": "CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d"
+        }
+      ],
+      "args": [
+        {
+          "name": "name",
+          "type": {
+            "option": "string"
+          }
+        },
+        {
+          "name": "uri",
+          "type": {
+            "option": "string"
+          }
+        }
+      ]
+    },
+    {
       "name": "updateConfig",
       "discriminator": [
         29,
@@ -759,8 +877,8 @@ export type Echamber = {
     },
     {
       "code": 6003,
-      "name": "rendererUriTooLong",
-      "msg": "Renderer URI is too long"
+      "name": "uriPrefixTooLong",
+      "msg": "URI prefix is too long"
     },
     {
       "code": 6004,
@@ -806,6 +924,11 @@ export type Echamber = {
       "code": 6012,
       "name": "mathOverflow",
       "msg": "Arithmetic overflow"
+    },
+    {
+      "code": 6013,
+      "name": "noUriPrefix",
+      "msg": "Post images are off: the URI prefix is empty"
     }
   ],
   "types": [
@@ -841,10 +964,10 @@ export type Echamber = {
             "type": "u16"
           },
           {
-            "name": "rendererUri",
+            "name": "uriPrefix",
             "docs": [
-              "If this value is not empty, the Core `uri` of each post is `renderer_uri + post address`.",
-              "Wallets use the URI only for display."
+              "The start of the Core `uri` of a post with an image, for example \"https://ardrive.net/\".",
+              "The `uri` of such a post is `uri_prefix + base64url(image)`. An empty prefix turns post images off."
             ],
             "type": "string"
           },
@@ -890,8 +1013,12 @@ export type Echamber = {
             "type": "u16"
           },
           {
-            "name": "rendererUri",
-            "type": "string"
+            "name": "uriPrefix",
+            "type": "string",
+            "docs": [
+              "The start of the Core `uri` of a post with an image, for example \"https://ardrive.net/\".",
+              "The `uri` of such a post is `uri_prefix + base64url(image)`. An empty prefix turns post images off."
+            ]
           },
           {
             "name": "collectionName",
@@ -1070,10 +1197,14 @@ export type Echamber = {
             }
           },
           {
-            "name": "rendererUri",
+            "name": "uriPrefix",
             "type": {
               "option": "string"
-            }
+            },
+            "docs": [
+              "The start of the Core `uri` of a post with an image, for example \"https://ardrive.net/\".",
+              "The `uri` of such a post is `uri_prefix + base64url(image)`. An empty prefix turns post images off."
+            ]
           }
         ]
       }

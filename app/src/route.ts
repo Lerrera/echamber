@@ -70,8 +70,8 @@ export function navigate(route: Route): void {
 /** Scroll positions by hash. */
 const scrollPositions = new Map<string, number>();
 
-type HistoryState = { echamberDepth?: number } | null;
-const storedDepth = () => (history.state as HistoryState)?.echamberDepth;
+type HistoryState = { foreverinkDepth?: number } | null;
+const storedDepth = () => (history.state as HistoryState)?.foreverinkDepth;
 
 /**
  * The number of app pages before this one in the browser history.
@@ -87,7 +87,7 @@ function syncDepth(newEntry: boolean): void {
     return;
   }
   if (newEntry) depth += 1;
-  history.replaceState({ ...(history.state ?? {}), echamberDepth: depth }, "");
+  history.replaceState({ ...(history.state ?? {}), foreverinkDepth: depth }, "");
 }
 
 /** Goes to the previous app page. If the user opened this page from a link, goes to the feed. */

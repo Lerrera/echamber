@@ -1,15 +1,16 @@
 {
-  "name": "echamber",
+  "name": "foreverink",
   "version": "0.1.0",
   "license": "Apache-2.0",
   "private": true,
   "description": "A permanent public ledger of posts on Solana",
   "scripts": {
     "fixtures": "bash scripts/fetch-fixtures.sh",
-    "build": "cargo-build-sbf --manifest-path programs/echamber/Cargo.toml",
+    "build": "cargo-build-sbf --manifest-path programs/foreverink/Cargo.toml",
     "test": "bash scripts/test.sh",
     "init": "ts-node -P ./tsconfig.json scripts/init.ts",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "admin": "ts-node -P ./tsconfig.json scripts/admin.ts"
   },
   "dependencies": {
     "@coral-xyz/anchor": "0.32.1",

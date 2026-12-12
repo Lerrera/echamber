@@ -48,7 +48,7 @@ import {
   type ResolvedInstructionAccount,
   type ResolvedInstructionAccountMeta,
 } from "@solana/kit/program-client-core";
-import { ECHAMBER_PROGRAM_ADDRESS } from "../programs";
+import { FOREVERINK_PROGRAM_ADDRESS } from "../programs";
 
 export const UPDATE_PROFILE_DISCRIMINATOR: ReadonlyUint8Array = new Uint8Array([
   98, 67, 99, 206, 86, 115, 175, 1,
@@ -61,7 +61,7 @@ export function getUpdateProfileDiscriminatorBytes(): ReadonlyUint8Array {
 }
 
 export type UpdateProfileInstruction<
-  TProgram extends string = typeof ECHAMBER_PROGRAM_ADDRESS,
+  TProgram extends string = typeof FOREVERINK_PROGRAM_ADDRESS,
   TAccountAuthority extends string | AccountMeta<string> = string,
   TAccountProfile extends string | AccountMeta<string> = string,
   TRemainingAccounts extends readonly AccountMeta<string>[] = [],
@@ -149,7 +149,7 @@ export type UpdateProfileInput<
 export function getUpdateProfileInstruction<
   TAccountAuthority extends InstructionSignerInput,
   TAccountProfile extends InstructionAccountInput,
-  TProgramAddress extends Address = typeof ECHAMBER_PROGRAM_ADDRESS,
+  TProgramAddress extends Address = typeof FOREVERINK_PROGRAM_ADDRESS,
 >(
   input: UpdateProfileInput<TAccountAuthority, TAccountProfile>,
   config?: {
@@ -168,7 +168,7 @@ export function getUpdateProfileInstruction<
 > {
   // Program address.
   const programAddressInput =
-    config?.programAddress ?? ECHAMBER_PROGRAM_ADDRESS;
+    config?.programAddress ?? FOREVERINK_PROGRAM_ADDRESS;
   const programAddress =
     typeof programAddressInput === "string"
       ? programAddressInput
@@ -221,7 +221,7 @@ export function getUpdateProfileInstruction<
 }
 
 export type ParsedUpdateProfileInstruction<
-  TProgram extends string = typeof ECHAMBER_PROGRAM_ADDRESS,
+  TProgram extends string = typeof FOREVERINK_PROGRAM_ADDRESS,
   TAccountMetas extends readonly AccountMeta[] = readonly AccountMeta[],
 > = {
   programAddress: Address<TProgram>;

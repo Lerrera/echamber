@@ -1,12 +1,12 @@
 import { isSolanaError, SOLANA_ERROR__INSTRUCTION_ERROR__CUSTOM } from "@solana/kit";
-import { getEchamberErrorMessage, type EchamberError } from "../generated";
+import { getForeverinkErrorMessage, type ForeverinkError } from "../generated";
 
 /** Anchor gives custom program errors codes from 6000. */
 const ANCHOR_ERROR_CODE_START = 6000;
 
 /**
  * Returns a message for the user.
- * The function walks the `cause` chain to find a custom program error from echamber.
+ * The function walks the `cause` chain to find a custom program error from foreverink.
  */
 export function describeError(error: unknown): string {
   let current: unknown = error;
@@ -14,7 +14,7 @@ export function describeError(error: unknown): string {
     if (isSolanaError(current, SOLANA_ERROR__INSTRUCTION_ERROR__CUSTOM)) {
       const code = Number(current.context.code);
       if (code >= ANCHOR_ERROR_CODE_START) {
-        const message = getEchamberErrorMessage(code as EchamberError);
+        const message = getForeverinkErrorMessage(code as ForeverinkError);
         if (message) return message;
       }
       return `Program error ${code} in instruction ${current.context.index}.`;

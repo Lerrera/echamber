@@ -44,7 +44,7 @@ import {
   type ResolvedInstructionAccount,
   type ResolvedInstructionAccountMeta,
 } from "@solana/kit/program-client-core";
-import { ECHAMBER_PROGRAM_ADDRESS } from "../programs";
+import { FOREVERINK_PROGRAM_ADDRESS } from "../programs";
 
 export const WITHDRAW_EARNINGS_DISCRIMINATOR: ReadonlyUint8Array =
   new Uint8Array([6, 132, 233, 254, 241, 87, 247, 185]);
@@ -56,7 +56,7 @@ export function getWithdrawEarningsDiscriminatorBytes(): ReadonlyUint8Array {
 }
 
 export type WithdrawEarningsInstruction<
-  TProgram extends string = typeof ECHAMBER_PROGRAM_ADDRESS,
+  TProgram extends string = typeof FOREVERINK_PROGRAM_ADDRESS,
   TAccountAuthority extends string | AccountMeta<string> = string,
   TAccountProfile extends string | AccountMeta<string> = string,
   TRemainingAccounts extends readonly AccountMeta<string>[] = [],
@@ -123,7 +123,7 @@ export type WithdrawEarningsInput<
 export function getWithdrawEarningsInstruction<
   TAccountAuthority extends InstructionSignerInput,
   TAccountProfile extends InstructionAccountInput,
-  TProgramAddress extends Address = typeof ECHAMBER_PROGRAM_ADDRESS,
+  TProgramAddress extends Address = typeof FOREVERINK_PROGRAM_ADDRESS,
 >(
   input: WithdrawEarningsInput<TAccountAuthority, TAccountProfile>,
   config?: {
@@ -142,7 +142,7 @@ export function getWithdrawEarningsInstruction<
 > {
   // Program address.
   const programAddressInput =
-    config?.programAddress ?? ECHAMBER_PROGRAM_ADDRESS;
+    config?.programAddress ?? FOREVERINK_PROGRAM_ADDRESS;
   const programAddress =
     typeof programAddressInput === "string"
       ? programAddressInput
@@ -195,7 +195,7 @@ export function getWithdrawEarningsInstruction<
 }
 
 export type ParsedWithdrawEarningsInstruction<
-  TProgram extends string = typeof ECHAMBER_PROGRAM_ADDRESS,
+  TProgram extends string = typeof FOREVERINK_PROGRAM_ADDRESS,
   TAccountMetas extends readonly AccountMeta[] = readonly AccountMeta[],
 > = {
   programAddress: Address<TProgram>;

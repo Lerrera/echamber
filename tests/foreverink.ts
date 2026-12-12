@@ -23,17 +23,17 @@ import {
   signerIdentity,
 } from "@metaplex-foundation/umi";
 import { readFileSync } from "node:fs";
-import type { Echamber } from "../idl/echamber";
+import type { Foreverink } from "../idl/foreverink";
 
 // Run from the root of the repository, as `anchor test` and `anchor run` do.
-const idl = JSON.parse(readFileSync("idl/echamber.json", "utf8")) as Echamber;
+const idl = JSON.parse(readFileSync("idl/foreverink.json", "utf8")) as Foreverink;
 
 const MPL_CORE = new PublicKey("CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d");
 const BPF_UPGRADEABLE_LOADER = new PublicKey("BPFLoaderUpgradeab1e11111111111111111111111");
 const ROYALTY_BPS = 500;
 const CU_LIMIT = ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 });
 
-describe("echamber", () => {
+describe("foreverink", () => {
   // Send and read at the same commitment level.
   // The default provider confirms at "processed", and a "confirmed" read can then show old state.
   const envProvider = anchor.AnchorProvider.env();
@@ -44,7 +44,7 @@ describe("echamber", () => {
   });
   anchor.setProvider(provider);
   // The program is not an Anchor program. Thus, load the client from the IDL in the repository.
-  const program = new Program<Echamber>(idl, provider);
+  const program = new Program<Foreverink>(idl, provider);
   const admin = provider.wallet as anchor.Wallet;
 
   // ---------------------------------------------------------------- addresses
@@ -108,12 +108,13 @@ describe("echamber", () => {
     signer: Keypair,
     profile: PublicKey,
     text: string,
-    parent: PublicKey | null = null
+    parent: PublicKey | null = null,
+    image: number[] | null = null
   ) {
     const p = await program.account.profile.fetch(profile);
     const post = postPda(profile, p.postCount.toNumber());
     const sig = await program.methods
-      .createPost(text)
+      .createPost(text, image)
       .accountsPartial({
         author: signer.publicKey,
         profile,
@@ -140,8 +141,8 @@ describe("echamber", () => {
     const args = {
       royaltyBps: ROYALTY_BPS,
       maxPostLen: 500,
-      rendererUri: "",
-      collectionName: "echamber posts",
+      uriPrefix: "",
+      collectionName: "foreverink posts",
       collectionUri: "",
     };
     await expectFail(
@@ -258,6 +259,71 @@ describe("echamber", () => {
     );
   });
 
+  // ---------------------------------------------------------------- images
+
+  // An Arweave id: 32 bytes. Its base64url text is 43 characters.
+  const ARWEAVE_ID = "VUziIKpbV3_12NlkFoRG9ObRI9Jbg5gR8hZTCbAVjVk";
+  const imageBytes = () => Array.from(Buffer.from(ARWEAVE_ID, "base64url"));
+
+  it("needs a uri prefix for a post with an image", async () => {
+    await expectFail(createPost(alice, aliceProfile, "no prefix", null, imageBytes()), "NoUriPrefix");
+  });
+
+  it("writes the Arweave uri of a post with an image", async () => {
+    await program.methods
+      .updateConfig({ ...emptyUpdate(), uriPrefix: "https://ardrive.net/" })
+      .accountsPartial({ admin: admin.publicKey })
+      .rpc();
+    const { post } = await createPost(alice, aliceProfile, "with a picture", null, imageBytes());
+    const asset = await fetchAsset(readUmi, post.toBase58());
+    assert.equal(asset.uri, `https://ardrive.net/${ARWEAVE_ID}`);
+    assert.equal(attr(asset, "text"), "with a picture");
+
+    const plain = await createPost(alice, aliceProfile, "without a picture");
+    assert.equal((await fetchAsset(readUmi, plain.post.toBase58())).uri, "");
+  });
+
+  it("fits a max-length reply with an image in one transaction", async () => {
+    const parent = postPda(aliceProfile, 0);
+    const { post, sig } = await createPost(bob, bobProfile, "b".repeat(500), parent, imageBytes());
+    const tx = await connection.getTransaction(sig, {
+      commitment: "confirmed",
+      maxSupportedTransactionVersion: 0,
+    });
+    const size = tx!.transaction.message.serialize().length + 64 * tx!.transaction.signatures.length + 1;
+    const info = await connection.getAccountInfo(post);
+    console.log(
+      `      500-byte reply with image: ${size} of 1232 bytes, ${tx?.meta?.computeUnitsConsumed} CU,` +
+        ` rent ${(info!.lamports / LAMPORTS_PER_SOL).toFixed(6)} SOL`
+    );
+  });
+
+  it("lets only the admin change the collection", async () => {
+    const accounts = { admin: admin.publicKey, collection: collectionPda };
+    await expectFail(
+      program.methods
+        .updateCollection("stolen", null)
+        .accountsPartial({ ...accounts, admin: mallory.publicKey })
+        .signers([mallory])
+        .rpc(),
+      "Unauthorized"
+    );
+    await expectFail(
+      program.methods.updateCollection("", null).accountsPartial(accounts).rpc(),
+      "InvalidCollectionMetadata"
+    );
+    const uri = `https://ardrive.net/${ARWEAVE_ID}`;
+    await program.methods.updateCollection("foreverink posts, renamed", uri).accountsPartial(accounts).rpc();
+    let collection = await fetchCollection(readUmi, collectionPda.toBase58());
+    assert.equal(collection.name, "foreverink posts, renamed");
+    assert.equal(collection.uri, uri);
+
+    await program.methods.updateCollection(null, "").accountsPartial(accounts).rpc();
+    collection = await fetchCollection(readUmi, collectionPda.toBase58());
+    assert.equal(collection.name, "foreverink posts, renamed", "None keeps the name");
+    assert.equal(collection.uri, "");
+  });
+
   it("rejects bad posts", async () => {
     await expectFail(createPost(alice, aliceProfile, "a".repeat(501)), "PostTooLong");
     await expectFail(createPost(alice, aliceProfile, "   "), "EmptyPost");
@@ -368,6 +434,6 @@ function emptyUpdate() {
   return {
     royaltyBps: null,
     maxPostLen: null,
-    rendererUri: null,
+    uriPrefix: null,
   };
 }

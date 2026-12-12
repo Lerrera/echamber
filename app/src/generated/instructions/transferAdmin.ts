@@ -39,7 +39,7 @@ import {
   type ResolvedInstructionAccountMeta,
 } from "@solana/kit/program-client-core";
 import { findConfigPda } from "../pdas";
-import { ECHAMBER_PROGRAM_ADDRESS } from "../programs";
+import { FOREVERINK_PROGRAM_ADDRESS } from "../programs";
 
 export const TRANSFER_ADMIN_DISCRIMINATOR: ReadonlyUint8Array = new Uint8Array([
   42, 242, 66, 106, 228, 10, 111, 156,
@@ -52,7 +52,7 @@ export function getTransferAdminDiscriminatorBytes(): ReadonlyUint8Array {
 }
 
 export type TransferAdminInstruction<
-  TProgram extends string = typeof ECHAMBER_PROGRAM_ADDRESS,
+  TProgram extends string = typeof FOREVERINK_PROGRAM_ADDRESS,
   TAccountAdmin extends string | AccountMeta<string> = string,
   TAccountNewAdmin extends string | AccountMeta<string> = string,
   TAccountConfig extends string | AccountMeta<string> = string,
@@ -119,7 +119,7 @@ export async function getTransferAdminInstructionAsync<
   TAccountAdmin extends InstructionSignerInput,
   TAccountNewAdmin extends InstructionSignerInput,
   TAccountConfig extends InstructionAccountInput,
-  TProgramAddress extends Address = typeof ECHAMBER_PROGRAM_ADDRESS,
+  TProgramAddress extends Address = typeof FOREVERINK_PROGRAM_ADDRESS,
 >(
   input: TransferAdminAsyncInput<
     TAccountAdmin,
@@ -148,7 +148,7 @@ export async function getTransferAdminInstructionAsync<
 > {
   // Program address.
   const programAddressInput =
-    config?.programAddress ?? ECHAMBER_PROGRAM_ADDRESS;
+    config?.programAddress ?? FOREVERINK_PROGRAM_ADDRESS;
   const programAddress =
     typeof programAddressInput === "string"
       ? programAddressInput
@@ -216,7 +216,7 @@ export function getTransferAdminInstruction<
   TAccountAdmin extends InstructionSignerInput,
   TAccountNewAdmin extends InstructionSignerInput,
   TAccountConfig extends InstructionAccountInput,
-  TProgramAddress extends Address = typeof ECHAMBER_PROGRAM_ADDRESS,
+  TProgramAddress extends Address = typeof FOREVERINK_PROGRAM_ADDRESS,
 >(
   input: TransferAdminInput<TAccountAdmin, TAccountNewAdmin, TAccountConfig>,
   config?: {
@@ -239,7 +239,7 @@ export function getTransferAdminInstruction<
 > {
   // Program address.
   const programAddressInput =
-    config?.programAddress ?? ECHAMBER_PROGRAM_ADDRESS;
+    config?.programAddress ?? FOREVERINK_PROGRAM_ADDRESS;
   const programAddress =
     typeof programAddressInput === "string"
       ? programAddressInput
@@ -289,7 +289,7 @@ export function getTransferAdminInstruction<
 }
 
 export type ParsedTransferAdminInstruction<
-  TProgram extends string = typeof ECHAMBER_PROGRAM_ADDRESS,
+  TProgram extends string = typeof FOREVERINK_PROGRAM_ADDRESS,
   TAccountMetas extends readonly AccountMeta[] = readonly AccountMeta[],
 > = {
   programAddress: Address<TProgram>;

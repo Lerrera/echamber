@@ -51,7 +51,7 @@ import {
   type ResolvedInstructionAccountMeta,
 } from "@solana/kit/program-client-core";
 import { findConfigPda } from "../pdas";
-import { ECHAMBER_PROGRAM_ADDRESS } from "../programs";
+import { FOREVERINK_PROGRAM_ADDRESS } from "../programs";
 
 export const UPDATE_CONFIG_DISCRIMINATOR: ReadonlyUint8Array = new Uint8Array([
   29, 158, 252, 191, 10, 83, 219, 99,
@@ -64,7 +64,7 @@ export function getUpdateConfigDiscriminatorBytes(): ReadonlyUint8Array {
 }
 
 export type UpdateConfigInstruction<
-  TProgram extends string = typeof ECHAMBER_PROGRAM_ADDRESS,
+  TProgram extends string = typeof FOREVERINK_PROGRAM_ADDRESS,
   TAccountAdmin extends string | AccountMeta<string> = string,
   TAccountConfig extends string | AccountMeta<string> = string,
   TRemainingAccounts extends readonly AccountMeta<string>[] = [],
@@ -91,7 +91,11 @@ export type UpdateConfigInstructionData = {
    */
   royaltyBps: Option<number>;
   maxPostLen: Option<number>;
-  rendererUri: Option<string>;
+  /**
+   * The start of the Core `uri` of a post with an image, for example "https://ardrive.net/".
+   * The `uri` of such a post is `uri_prefix + base64url(image)`. An empty prefix turns post images off.
+   */
+  uriPrefix: Option<string>;
 };
 
 export type UpdateConfigInstructionDataArgs = {
@@ -101,7 +105,11 @@ export type UpdateConfigInstructionDataArgs = {
    */
   royaltyBps: OptionOrNullable<number>;
   maxPostLen: OptionOrNullable<number>;
-  rendererUri: OptionOrNullable<string>;
+  /**
+   * The start of the Core `uri` of a post with an image, for example "https://ardrive.net/".
+   * The `uri` of such a post is `uri_prefix + base64url(image)`. An empty prefix turns post images off.
+   */
+  uriPrefix: OptionOrNullable<string>;
 };
 
 export function getUpdateConfigInstructionDataEncoder(): Encoder<UpdateConfigInstructionDataArgs> {
@@ -111,7 +119,7 @@ export function getUpdateConfigInstructionDataEncoder(): Encoder<UpdateConfigIns
       ["royaltyBps", getOptionEncoder(getU16Encoder())],
       ["maxPostLen", getOptionEncoder(getU16Encoder())],
       [
-        "rendererUri",
+        "uriPrefix",
         getOptionEncoder(
           addEncoderSizePrefix(getUtf8Encoder(), getU32Encoder()),
         ),
@@ -127,7 +135,7 @@ export function getUpdateConfigInstructionDataDecoder(): Decoder<UpdateConfigIns
     ["royaltyBps", getOptionDecoder(getU16Decoder())],
     ["maxPostLen", getOptionDecoder(getU16Decoder())],
     [
-      "rendererUri",
+      "uriPrefix",
       getOptionDecoder(addDecoderSizePrefix(getUtf8Decoder(), getU32Decoder())),
     ],
   ]);
@@ -151,13 +159,13 @@ export type UpdateConfigAsyncInput<
   config?: TAccountConfig;
   royaltyBps: UpdateConfigInstructionDataArgs["royaltyBps"];
   maxPostLen: UpdateConfigInstructionDataArgs["maxPostLen"];
-  rendererUri: UpdateConfigInstructionDataArgs["rendererUri"];
+  uriPrefix: UpdateConfigInstructionDataArgs["uriPrefix"];
 };
 
 export async function getUpdateConfigInstructionAsync<
   TAccountAdmin extends InstructionSignerInput,
   TAccountConfig extends InstructionAccountInput,
-  TProgramAddress extends Address = typeof ECHAMBER_PROGRAM_ADDRESS,
+  TProgramAddress extends Address = typeof FOREVERINK_PROGRAM_ADDRESS,
 >(
   input: UpdateConfigAsyncInput<TAccountAdmin, TAccountConfig>,
   config?: {
@@ -178,7 +186,7 @@ export async function getUpdateConfigInstructionAsync<
 > {
   // Program address.
   const programAddressInput =
-    config?.programAddress ?? ECHAMBER_PROGRAM_ADDRESS;
+    config?.programAddress ?? FOREVERINK_PROGRAM_ADDRESS;
   const programAddress =
     typeof programAddressInput === "string"
       ? programAddressInput
@@ -235,13 +243,13 @@ export type UpdateConfigInput<
   config: TAccountConfig;
   royaltyBps: UpdateConfigInstructionDataArgs["royaltyBps"];
   maxPostLen: UpdateConfigInstructionDataArgs["maxPostLen"];
-  rendererUri: UpdateConfigInstructionDataArgs["rendererUri"];
+  uriPrefix: UpdateConfigInstructionDataArgs["uriPrefix"];
 };
 
 export function getUpdateConfigInstruction<
   TAccountAdmin extends InstructionSignerInput,
   TAccountConfig extends InstructionAccountInput,
-  TProgramAddress extends Address = typeof ECHAMBER_PROGRAM_ADDRESS,
+  TProgramAddress extends Address = typeof FOREVERINK_PROGRAM_ADDRESS,
 >(
   input: UpdateConfigInput<TAccountAdmin, TAccountConfig>,
   config?: {
@@ -260,7 +268,7 @@ export function getUpdateConfigInstruction<
 > {
   // Program address.
   const programAddressInput =
-    config?.programAddress ?? ECHAMBER_PROGRAM_ADDRESS;
+    config?.programAddress ?? FOREVERINK_PROGRAM_ADDRESS;
   const programAddress =
     typeof programAddressInput === "string"
       ? programAddressInput
@@ -305,7 +313,7 @@ export function getUpdateConfigInstruction<
 }
 
 export type ParsedUpdateConfigInstruction<
-  TProgram extends string = typeof ECHAMBER_PROGRAM_ADDRESS,
+  TProgram extends string = typeof FOREVERINK_PROGRAM_ADDRESS,
   TAccountMetas extends readonly AccountMeta[] = readonly AccountMeta[],
 > = {
   programAddress: Address<TProgram>;

@@ -1,7 +1,7 @@
 // Smoke test for the app library on a local validator.
 // It uses the same functions as the UI, but it signs with keypairs instead of a wallet.
 //
-// Start a validator with the echamber program and Metaplex Core. Then run:
+// Start a validator with the foreverink program and Metaplex Core. Then run:
 //   ADMIN_KEYPAIR=<upgrade authority keypair> npm run smoke
 import assert from "node:assert/strict";
 import {
@@ -87,8 +87,8 @@ async function main() {
         programData: await programDataAddress(),
         royaltyBps: 500,
         maxPostLen: 500,
-        rendererUri: "",
-        collectionName: "echamber posts",
+        uriPrefix: "",
+        collectionName: "foreverink posts",
         collectionUri: "",
       }),
     ]);

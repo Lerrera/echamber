@@ -52,7 +52,7 @@ import {
   findConfigPda,
   findCoreAuthorityPda,
 } from "../pdas";
-import { ECHAMBER_PROGRAM_ADDRESS } from "../programs";
+import { FOREVERINK_PROGRAM_ADDRESS } from "../programs";
 
 export const INITIALIZE_DISCRIMINATOR: ReadonlyUint8Array = new Uint8Array([
   175, 175, 109, 31, 13, 152, 155, 237,
@@ -63,7 +63,7 @@ export function getInitializeDiscriminatorBytes(): ReadonlyUint8Array {
 }
 
 export type InitializeInstruction<
-  TProgram extends string = typeof ECHAMBER_PROGRAM_ADDRESS,
+  TProgram extends string = typeof FOREVERINK_PROGRAM_ADDRESS,
   TAccountAdmin extends string | AccountMeta<string> = string,
   TAccountConfig extends string | AccountMeta<string> = string,
   TAccountCoreAuthority extends string | AccountMeta<string> = string,
@@ -113,7 +113,11 @@ export type InitializeInstructionData = {
   discriminator: ReadonlyUint8Array;
   royaltyBps: number;
   maxPostLen: number;
-  rendererUri: string;
+  /**
+   * The start of the Core `uri` of a post with an image, for example "https://ardrive.net/".
+   * The `uri` of such a post is `uri_prefix + base64url(image)`. An empty prefix turns post images off.
+   */
+  uriPrefix: string;
   collectionName: string;
   collectionUri: string;
 };
@@ -121,7 +125,11 @@ export type InitializeInstructionData = {
 export type InitializeInstructionDataArgs = {
   royaltyBps: number;
   maxPostLen: number;
-  rendererUri: string;
+  /**
+   * The start of the Core `uri` of a post with an image, for example "https://ardrive.net/".
+   * The `uri` of such a post is `uri_prefix + base64url(image)`. An empty prefix turns post images off.
+   */
+  uriPrefix: string;
   collectionName: string;
   collectionUri: string;
 };
@@ -132,7 +140,7 @@ export function getInitializeInstructionDataEncoder(): Encoder<InitializeInstruc
       ["discriminator", fixEncoderSize(getBytesEncoder(), 8)],
       ["royaltyBps", getU16Encoder()],
       ["maxPostLen", getU16Encoder()],
-      ["rendererUri", addEncoderSizePrefix(getUtf8Encoder(), getU32Encoder())],
+      ["uriPrefix", addEncoderSizePrefix(getUtf8Encoder(), getU32Encoder())],
       [
         "collectionName",
         addEncoderSizePrefix(getUtf8Encoder(), getU32Encoder()),
@@ -151,7 +159,7 @@ export function getInitializeInstructionDataDecoder(): Decoder<InitializeInstruc
     ["discriminator", fixDecoderSize(getBytesDecoder(), 8)],
     ["royaltyBps", getU16Decoder()],
     ["maxPostLen", getU16Decoder()],
-    ["rendererUri", addDecoderSizePrefix(getUtf8Decoder(), getU32Decoder())],
+    ["uriPrefix", addDecoderSizePrefix(getUtf8Decoder(), getU32Decoder())],
     ["collectionName", addDecoderSizePrefix(getUtf8Decoder(), getU32Decoder())],
     ["collectionUri", addDecoderSizePrefix(getUtf8Decoder(), getU32Decoder())],
   ]);
@@ -190,7 +198,7 @@ export type InitializeAsyncInput<
   mplCoreProgram?: TAccountMplCoreProgram;
   royaltyBps: InitializeInstructionDataArgs["royaltyBps"];
   maxPostLen: InitializeInstructionDataArgs["maxPostLen"];
-  rendererUri: InitializeInstructionDataArgs["rendererUri"];
+  uriPrefix: InitializeInstructionDataArgs["uriPrefix"];
   collectionName: InitializeInstructionDataArgs["collectionName"];
   collectionUri: InitializeInstructionDataArgs["collectionUri"];
 };
@@ -204,7 +212,7 @@ export async function getInitializeInstructionAsync<
   TAccountProgramData extends InstructionAccountInput,
   TAccountSystemProgram extends InstructionAccountInput,
   TAccountMplCoreProgram extends InstructionAccountInput,
-  TProgramAddress extends Address = typeof ECHAMBER_PROGRAM_ADDRESS,
+  TProgramAddress extends Address = typeof FOREVERINK_PROGRAM_ADDRESS,
 >(
   input: InitializeAsyncInput<
     TAccountAdmin,
@@ -258,7 +266,7 @@ export async function getInitializeInstructionAsync<
 > {
   // Program address.
   const programAddressInput =
-    config?.programAddress ?? ECHAMBER_PROGRAM_ADDRESS;
+    config?.programAddress ?? FOREVERINK_PROGRAM_ADDRESS;
   const programAddress =
     typeof programAddressInput === "string"
       ? programAddressInput
@@ -410,7 +418,7 @@ export type InitializeInput<
   mplCoreProgram?: TAccountMplCoreProgram;
   royaltyBps: InitializeInstructionDataArgs["royaltyBps"];
   maxPostLen: InitializeInstructionDataArgs["maxPostLen"];
-  rendererUri: InitializeInstructionDataArgs["rendererUri"];
+  uriPrefix: InitializeInstructionDataArgs["uriPrefix"];
   collectionName: InitializeInstructionDataArgs["collectionName"];
   collectionUri: InitializeInstructionDataArgs["collectionUri"];
 };
@@ -424,7 +432,7 @@ export function getInitializeInstruction<
   TAccountProgramData extends InstructionAccountInput,
   TAccountSystemProgram extends InstructionAccountInput,
   TAccountMplCoreProgram extends InstructionAccountInput,
-  TProgramAddress extends Address = typeof ECHAMBER_PROGRAM_ADDRESS,
+  TProgramAddress extends Address = typeof FOREVERINK_PROGRAM_ADDRESS,
 >(
   input: InitializeInput<
     TAccountAdmin,
@@ -476,7 +484,7 @@ export function getInitializeInstruction<
 > {
   // Program address.
   const programAddressInput =
-    config?.programAddress ?? ECHAMBER_PROGRAM_ADDRESS;
+    config?.programAddress ?? FOREVERINK_PROGRAM_ADDRESS;
   const programAddress =
     typeof programAddressInput === "string"
       ? programAddressInput
@@ -595,7 +603,7 @@ export function getInitializeInstruction<
 }
 
 export type ParsedInitializeInstruction<
-  TProgram extends string = typeof ECHAMBER_PROGRAM_ADDRESS,
+  TProgram extends string = typeof FOREVERINK_PROGRAM_ADDRESS,
   TAccountMetas extends readonly AccountMeta[] = readonly AccountMeta[],
 > = {
   programAddress: Address<TProgram>;

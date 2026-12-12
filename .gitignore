@@ -1,4 +1,4 @@
-# Rust and SBF build output. target/deploy/echamber-keypair.json is also here: back it up outside git.
+# Rust and SBF build output. target/deploy/foreverink-keypair.json is also here: back it up outside git.
 target/
 **/*.rs.bk
 

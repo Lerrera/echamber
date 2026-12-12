@@ -1,11 +1,11 @@
-// The about section: what echamber is (a permanent ledger, not a social network), how the program
+// The about section: what foreverink is (a permanent ledger, not a social network), how the program
 // works (with small diagrams), how to try it, and the future plans.
 // Each part is a separate page with its own link. A sidebar lists the pages.
 // Keep each claim true for the program as deployed. The pages name the exceptions (burns, upgrades).
 import { useEffect, useRef, type ReactNode } from "react";
 import { rpcUrl } from "../client";
 import { explorerAddressUrl } from "../explorer";
-import { ECHAMBER_PROGRAM_ADDRESS, type Config } from "../generated";
+import { FOREVERINK_PROGRAM_ADDRESS, type Config } from "../generated";
 import { shortAddress } from "../lib";
 import { ABOUT_PAGES, aboutHref, type AboutPage } from "../route";
 import { CORE_CREATE_FEE_SOL, estimatePostCost, formatCost, NETWORK, SOURCE_URL } from "../ui";
@@ -50,7 +50,7 @@ function AboutNav({ page }: { page: AboutPage }) {
       list.current.scrollLeft = current.offsetLeft - list.current.offsetLeft - 24;
   }, [page]);
   return (
-    <nav className="about-nav" aria-label="About echamber">
+    <nav className="about-nav" aria-label="About foreverink">
       <ul ref={list}>
         {ABOUT_PAGES.map((id) => (
           <li key={id}>
@@ -82,8 +82,8 @@ function Overview({ config }: { config: Config | null }) {
           </span>
         </h1>
         <p className="about-lead">
-          echamber is a public ledger on Solana. You write a short text, and it goes on-chain as an
-          NFT in your wallet. From then on, nobody can edit it or take it down.
+          foreverink is a public ledger on Solana. You write a short text, and it goes on-chain as
+          an NFT in your wallet. From then on, nobody can edit it or take it down.
         </p>
       </header>
       <h2 className="section-title">What “permanent” means</h2>
@@ -99,20 +99,20 @@ function Overview({ config }: { config: Config | null }) {
         So think before you post. Everything here is public, and every post is tied to your wallet
         address.
       </p>
-      <h2 className="section-title">echamber is not a social network</h2>
+      <h2 className="section-title">foreverink is not a social network</h2>
       <p className="about-copy">
         Social networks want you to post as much as possible. Posting is free and instant, a ranking
         decides what people see, and the company can delete your posts or your account.
       </p>
       <p className="about-copy">
-        echamber works the other way. Every post costs a little SOL
+        foreverink works the other way. Every post costs a little SOL
         {cost !== null && <> (about {formatCost(cost)} for a short one)</>}, because you pay to put
         your words on a public chain for good. The price turns each post into a decision. This site
         shows posts in time order, and no company holds them. They live on Solana.
       </p>
       <h2 className="section-title">Open source</h2>
       <p className="about-copy">
-        The source of truth is the echamber program on Solana, not this website. The posts and the
+        The source of truth is the foreverink program on Solana, not this website. The posts and the
         rules live in the program. This site is only one way to read them and to send new posts.
       </p>
       <p className="about-copy">
@@ -147,8 +147,8 @@ function HowItWorks({ config }: { config: Config | null }) {
     <>
       <PageTitle>How it works</PageTitle>
       <p className="about-copy">
-        echamber has no company server and no database. Everything runs on Solana. There are three
-        parts: your wallet, the echamber program, and an interface, such as this website.
+        foreverink has no company server and no database. Everything runs on Solana. There are three
+        parts: your wallet, the foreverink program, and an interface, such as this website.
       </p>
 
       <h2 className="section-title">The parts</h2>
@@ -159,7 +159,7 @@ function HowItWorks({ config }: { config: Config | null }) {
           { title: "You", note: "write a text" },
           { title: "This site", note: "builds a transaction" },
           { title: "Your wallet", note: "signs and pays" },
-          { title: "Solana", note: "runs the echamber program" },
+          { title: "Solana", note: "runs the foreverink program" },
         ]}
       />
       <p className="about-copy">
@@ -177,7 +177,7 @@ function HowItWorks({ config }: { config: Config | null }) {
         ]}
       />
       <p className="about-copy">
-        To show the feed, this site asks an RPC node for every echamber profile and its newest
+        To show the feed, this site asks an RPC node for every foreverink profile and its newest
         posts. Then it sorts the posts by time. There is no ranking. Every app that reads the
         program sees the same posts.
       </p>
@@ -199,17 +199,21 @@ function HowItWorks({ config }: { config: Config | null }) {
         <Step title="You write.">
           A post has up to {maxLen} bytes of text. A reply also names the post that it answers.
         </Step>
+        <Step title="The app draws the image.">
+          Wallets need a picture, so this site draws your text as a PNG and stores it on Arweave.
+          The upload is free for files this small, and your wallet does not sign it.
+        </Step>
         <Step title="Your wallet signs.">
           This site builds one transaction. Your wallet shows it to you, and you approve it and pay
           for it.
         </Step>
         <Step title="The program checks.">
           It makes sure that the profile is yours, that the text is not empty or too long, and that
-          a reply answers a real echamber post.
+          a reply answers a real foreverink post.
         </Step>
         <Step title="Metaplex Core makes the NFT.">
           Metaplex Core is a standard for NFTs on Solana. The program asks it to create a new NFT in
-          the echamber collection, with your text inside.
+          the foreverink collection, with your text inside.
         </Step>
         <Step title="The post lands in your wallet.">
           The count on your profile goes up by one, and the post shows up in every interface.
@@ -222,21 +226,31 @@ function HowItWorks({ config }: { config: Config | null }) {
 
       <h2 className="section-title">What is inside a post</h2>
       <p className="about-copy">
-        Most NFTs are a link to an image or a file on some other server. An echamber post carries
-        its data in the NFT itself:
+        Most NFTs are a link to an image or a file on some other server. A foreverink post carries
+        its text in the NFT itself:
       </p>
       <PostAnatomy royalty={royalty} />
       <p className="about-copy">
         The program writes the locked fields with no authority. That means no key can change them,
         not even a key of ours. The only part that changes is the owner, when the holder sends or
-        sells the post.
+        sells the post. The program has no instruction to change the name or the image link either.
       </p>
 
       <h2 className="section-title">Where the text lives</h2>
       <p className="about-copy">
         The text sits in the data of the NFT account on Solana. Every Solana validator keeps a copy
-        of that data, and anyone can read it through any RPC node. There is no IPFS link, no Arweave
-        file, and no server of ours behind it.
+        of that data, and anyone can read it through any RPC node. There is no IPFS link and no
+        server of ours behind it.
+      </p>
+      <p className="about-copy">
+        The image is different. It lives on Arweave, a network that stores files permanently, and
+        the post keeps a link to it. The image is only a copy of the text for wallets. The program
+        cannot read Arweave, so it cannot check that the image matches the text. The text on Solana
+        is always the original.
+      </p>
+      <p className="about-copy">
+        This site draws each image the same way on every device, with a fixed font. So anyone can
+        draw the image again from the on-chain text and compare it, byte for byte.
       </p>
       <p className="about-copy">
         If the holder burns a post, the NFT account goes away. But the transaction that created the
@@ -250,7 +264,7 @@ function HowItWorks({ config }: { config: Config | null }) {
       </p>
       <Thread />
       <p className="about-copy">
-        The program checks only that the parent is an echamber post. Anyone can reply to any post,
+        The program checks only that the parent is a foreverink post. Anyone can reply to any post,
         and the author of a post cannot remove the replies to it.
       </p>
 
@@ -284,8 +298,8 @@ function HowItWorks({ config }: { config: Config | null }) {
       <p className="about-copy">
         Solana charges rent once for each byte that an account keeps, so a long post costs more than
         a short one. Metaplex Core adds the same fee to each new NFT. On top of that, the network
-        fee for the transaction is about 0.000005 SOL. Today the echamber program takes no fee at
-        all.
+        fee for the transaction is about 0.000005 SOL. The image upload to Arweave is free. Today
+        the foreverink program takes no fee at all.
       </p>
       {royalty !== null && config !== null && config.royaltyBps > 0 && (
         <>
@@ -329,7 +343,8 @@ function HowItWorks({ config }: { config: Config | null }) {
         </Row>
         <Row term="Rules for new posts">
           The admin key. It can change the royalty (up to 10%), the length limit (up to 500 bytes),
-          and the preview link. A change applies only to posts that come after it.
+          and the Arweave gateway of the image links. A change applies only to posts that come after
+          it. The admin key can also change the name and the image of the collection.
         </Row>
         <Row term="The program">
           The upgrade key. Today one key can replace the program code.{" "}
@@ -397,19 +412,19 @@ function Future() {
         the chain, so complete threads and a fast feed become possible. The indexer is only a cache.
         Anyone can rebuild it from the chain.
       </Plan>
-      <Plan title="Previews in wallets">
-        Wallets and marketplaces expect an image for each NFT, so they show echamber posts with a
-        name but no picture. A renderer will draw the text of a post as an image, and new posts will
-        carry a link to it. The renderer only draws the text. The text itself stays on-chain.
+      <Plan title="Image checks">
+        The program cannot check that the image of a post matches its text. Any app can upload a
+        different picture. This site will draw the image of each post again from the on-chain text,
+        compare it with the image on Arweave, and mark the posts that do not match.
       </Plan>
       <Plan title="A locked program">
-        Today one key can upgrade the echamber program. The plan is to move that key to a multisig,
-        so that no single person can push an upgrade. When the program is stable, the upgrade key
-        goes away for good. From then on, nobody can change the rules.
+        Today one key can upgrade the foreverink program. The plan is to move that key to a
+        multisig, so that no single person can push an upgrade. When the program is stable, the
+        upgrade key goes away for good. From then on, nobody can change the rules.
       </Plan>
       {NETWORK !== "mainnet" && (
         <Plan title="Mainnet">
-          echamber runs on {NETWORK} now. That is a test network that can be reset, so treat its
+          foreverink runs on {NETWORK} now. That is a test network that can be reset, so treat its
           posts as test posts. The permanent ledger starts with the launch on mainnet.
         </Plan>
       )}
@@ -428,7 +443,7 @@ function CheckIt({ config }: { config: Config | null }) {
         </Row>
         <Row term="License">Apache-2.0</Row>
         <Row term="Program">
-          <AddressLink address={ECHAMBER_PROGRAM_ADDRESS} />
+          <AddressLink address={FOREVERINK_PROGRAM_ADDRESS} />
         </Row>
         <Row term="Post collection">
           {config ? <AddressLink address={config.collection} /> : <Loading />}
@@ -487,12 +502,17 @@ function PostAnatomy({ royalty }: { royalty: string | null }) {
       <div className="anatomy">
         <div className="anatomy-head">
           <strong>Post NFT</strong>
-          <span>in the echamber collection</span>
+          <span>in the foreverink collection</span>
         </div>
+        <p className="anatomy-group">For wallets</p>
         <dl>
           <div className="anatomy-row">
             <dt>name</dt>
-            <dd>The first 32 characters, for wallets</dd>
+            <dd>The first 32 characters of the text</dd>
+          </div>
+          <div className="anatomy-row">
+            <dt>uri</dt>
+            <dd>A link to the image of the text, on Arweave</dd>
           </div>
         </dl>
         <p className="anatomy-group">Locked forever</p>

@@ -1,4 +1,4 @@
-/* echamber: black text on white, thin lines, no boxes around posts.
+/* foreverink: black text on white, thin lines, no boxes around posts.
    The one loud element is the post text. Its size and width follow its length.
    Blue marks links, focus, and the things that belong to the user. */
 
@@ -809,6 +809,45 @@ a.tag:hover {
 
 .compose-foot .button {
   margin-left: auto;
+}
+
+.compose-preview-toggle {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* The image that wallets will show: a square with a thin frame, and a short note beside it. */
+.compose-preview {
+  margin: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.compose-preview img,
+.compose-preview-empty {
+  flex: none;
+  width: 240px;
+  height: 240px;
+  border: 1px solid var(--line);
+}
+
+.compose-preview-empty {
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.compose-preview figcaption {
+  max-width: 24em;
+}
+
+@media (max-width: 480px) {
+  .compose-preview {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 
 /* ---------------------------------------------------------------- Profile */

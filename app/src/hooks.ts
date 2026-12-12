@@ -6,27 +6,27 @@ import { sendingClient, type AppClient } from "./client";
 import type { Config } from "./generated";
 import {
   describeError,
-  fetchEchamberConfig,
+  fetchForeverinkConfig,
   loadAuthorPosts,
   loadFeed,
   loadPost,
   loadProfiles,
-  type EchamberClient,
-  type EchamberRpc,
+  type ForeverinkClient,
+  type ForeverinkRpc,
   type Post,
   type ProfileEntry,
 } from "./lib";
 
-export type EchamberData = {
+export type ForeverinkData = {
   config: Config;
   profiles: ProfileEntry[];
   feed: Post[];
 };
 
 /** Loads the config, all profiles, and the feed. Call `refresh` after each transaction. */
-export function useEchamberData(rpc: EchamberRpc, wallet: Address | null) {
-  const load = useAction(async (_signal: AbortSignal): Promise<EchamberData> => {
-    const [config, profiles] = await Promise.all([fetchEchamberConfig(rpc), loadProfiles(rpc)]);
+export function useForeverinkData(rpc: ForeverinkRpc, wallet: Address | null) {
+  const load = useAction(async (_signal: AbortSignal): Promise<ForeverinkData> => {
+    const [config, profiles] = await Promise.all([fetchForeverinkConfig(rpc), loadProfiles(rpc)]);
     const feed = await loadFeed(rpc, profiles);
     return { config, profiles, feed };
   });
@@ -58,7 +58,7 @@ export function useEchamberData(rpc: EchamberRpc, wallet: Address | null) {
 
 export type TxStatus =
   | { state: "idle" }
-  | { state: "pending"; label: string }
+  | { state: "pending"; label: string; wallet: boolean }
   | { state: "done"; label: string; id: number }
   | { state: "failed"; message: string; id: number };
 
@@ -75,14 +75,22 @@ export function useTransaction(onDone: () => void) {
   /**
    * `labels.pending` shows while the wallet signs and the network confirms.
    * `labels.done` shows after success. Returns the result of `send`, or `undefined` after a failure.
+   * `send` can call `step` to show a step before the wallet, for example an upload.
+   * The pending label comes back when `step` gets `null`.
    */
   async function run<T>(
     labels: { pending: string; done: string },
-    send: (client: EchamberClient) => Promise<T>,
+    send: (client: ForeverinkClient, step: (label: string | null) => void) => Promise<T>,
   ): Promise<T | undefined> {
-    setStatus({ state: "pending", label: labels.pending });
+    const step = (label: string | null) =>
+      setStatus(
+        label === null
+          ? { state: "pending", label: labels.pending, wallet: true }
+          : { state: "pending", label, wallet: false },
+      );
+    step(null);
     try {
-      const result = await send(sendingClient(connected?.supportedTransactionVersions));
+      const result = await send(sendingClient(connected?.supportedTransactionVersions), step);
       setStatus({ state: "done", label: labels.done, id: ++counter.current });
       onDone();
       return result;
@@ -139,7 +147,7 @@ export function useCopy() {
  * `posts` is null until the hook loads the posts of this author.
  */
 export function useAuthorPosts(
-  rpc: EchamberRpc,
+  rpc: ForeverinkRpc,
   profile: ProfileEntry | undefined,
   refreshKey: unknown,
 ) {
@@ -157,7 +165,7 @@ export function useAuthorPosts(
 }
 
 /** The earnings of a profile (resale royalties): its balance above the rent-exempt minimum. */
-export function useEarnings(rpc: EchamberRpc, profile: Address, refreshKey: unknown) {
+export function useEarnings(rpc: ForeverinkRpc, profile: Address, refreshKey: unknown) {
   const load = useAction(async () => {
     const info = await rpc.getAccountInfo(profile, { encoding: "base64" }).send();
     if (!info.value) return 0n;
@@ -182,7 +190,7 @@ type CachedPost = Post | null | "error";
  * Returns the selected post and its parents, oldest first.
  * The hook takes posts from `known` (the feed) and loads the other posts from the RPC.
  */
-export function useThread(rpc: EchamberRpc, focus: Address | null, known: Map<Address, Post>) {
+export function useThread(rpc: ForeverinkRpc, focus: Address | null, known: Map<Address, Post>) {
   const [extra, setExtra] = useState<Map<Address, CachedPost>>(() => new Map());
   const extraRef = useRef(extra);
   extraRef.current = extra;

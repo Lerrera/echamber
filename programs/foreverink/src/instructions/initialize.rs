@@ -7,7 +7,7 @@ use pinocchio::{
 use crate::borsh::Reader;
 use crate::checks::*;
 use crate::constants::*;
-use crate::error::EchamberError;
+use crate::error::ForeverinkError;
 use crate::mpl_core::create_collection_v2;
 use crate::state::*;
 use crate::ID;
@@ -34,7 +34,7 @@ pub fn process(accounts: &mut [AccountView], args: &[u8]) -> ProgramResult {
     let mut reader = Reader::instruction(args);
     let royalty_bps = reader.u16()?;
     let max_post_len = reader.u16()?;
-    let renderer_uri = reader.string()?;
+    let uri_prefix = reader.string()?;
     let collection_name = reader.string()?;
     let collection_uri = reader.string()?;
 
@@ -56,7 +56,7 @@ pub fn process(accounts: &mut [AccountView], args: &[u8]) -> ProgramResult {
             && data[..4] == LOADER_PROGRAM_TAG
             && data[4..36] == program_data.address().as_ref()[..];
         if !points_to_program_data {
-            return Err(EchamberError::Unauthorized.into());
+            return Err(ForeverinkError::Unauthorized.into());
         }
     }
     // The admin must be the upgrade authority in the ProgramData account.
@@ -70,18 +70,18 @@ pub fn process(accounts: &mut [AccountView], args: &[u8]) -> ProgramResult {
             return Err(ProgramError::InvalidAccountData);
         }
         if data[tag] != 1 || data[tag + 1..tag + 33] != admin.address().as_ref()[..] {
-            return Err(EchamberError::Unauthorized.into());
+            return Err(ForeverinkError::Unauthorized.into());
         }
     }
 
     validate_royalty(royalty_bps)?;
     validate_max_post_len(max_post_len)?;
-    validate_renderer_uri(renderer_uri)?;
+    validate_uri_prefix(uri_prefix)?;
     if collection_name.is_empty()
         || collection_name.len() > MAX_COLLECTION_NAME_LEN
         || collection_uri.len() > MAX_COLLECTION_URI_LEN
     {
-        return Err(EchamberError::InvalidCollectionMetadata.into());
+        return Err(ForeverinkError::InvalidCollectionMetadata.into());
     }
 
     let config_bump = [CONFIG_BUMP];
@@ -96,7 +96,7 @@ pub fn process(accounts: &mut [AccountView], args: &[u8]) -> ProgramResult {
         collection: COLLECTION_ADDRESS,
         royalty_bps,
         max_post_len,
-        renderer_uri: renderer_uri.into(),
+        uri_prefix: uri_prefix.into(),
         bump: CONFIG_BUMP,
         core_authority_bump: CORE_AUTHORITY_BUMP,
         collection_bump: COLLECTION_BUMP,

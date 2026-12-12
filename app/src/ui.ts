@@ -3,7 +3,7 @@ import { CHAIN } from "./config";
 import { utf8Length } from "./lib";
 
 /** The source code of the program and this app. */
-export const SOURCE_URL = "https://github.com/Lerrera/echamber";
+export const SOURCE_URL = "https://github.com/Lerrera/foreverink";
 
 /** "solana:devnet" gives "devnet". */
 export const NETWORK = CHAIN.replace(/^solana:/, "");
@@ -33,14 +33,16 @@ const RENT_SOL_AT_41_BYTES = 0.0012;
 const RENT_SOL_PER_BYTE = 0.0012 / 459;
 /** A reply also keeps the parent address (about 50 bytes). */
 const PARENT_BYTES = 50;
+/** A post with an image also keeps its Arweave URL (a gateway and a 43-character id). */
+const IMAGE_URI_BYTES = 64;
 
 /**
  * Returns the approximate cost of a post in SOL: rent and the Core fee.
  * Local validators use a higher rent rate. Thus, the function returns null for them.
  */
-export function estimatePostCost(text: string, isReply: boolean): number | null {
+export function estimatePostCost(text: string, isReply: boolean, withImage = false): number | null {
   if (NETWORK !== "devnet" && NETWORK !== "mainnet" && NETWORK !== "testnet") return null;
-  const bytes = utf8Length(text) + (isReply ? PARENT_BYTES : 0);
+  const bytes = utf8Length(text) + (isReply ? PARENT_BYTES : 0) + (withImage ? IMAGE_URI_BYTES : 0);
   const rent = RENT_SOL_AT_41_BYTES + Math.max(0, bytes - 41) * RENT_SOL_PER_BYTE;
   return CORE_CREATE_FEE_SOL + rent;
 }

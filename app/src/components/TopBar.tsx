@@ -34,13 +34,13 @@ export function TopBar({
   return (
     <header className="topbar">
       <div className="topbar-inner">
-        <a href="#/" className="wordmark" aria-label="echamber home">
-          echamber
+        <a href="#/" className="wordmark" aria-label="foreverink home">
+          foreverink
           <span className="echo" aria-hidden="true">
-            ber
+            ink
           </span>
           <span className="echo second" aria-hidden="true">
-            er
+            nk
           </span>
         </a>
         {NETWORK !== "mainnet" && (

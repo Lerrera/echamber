@@ -17,7 +17,8 @@ export function Toast({ status, onDismiss }: { status: TxStatus; onDismiss: () =
       {status.state === "pending" && (
         <div className="toast">
           <span className="spinner" aria-hidden="true" />
-          {status.label} Check your wallet.
+          {status.label}
+          {status.wallet && " Check your wallet."}
         </div>
       )}
       {status.state === "done" && <div className="toast done">{status.label}</div>}

@@ -9,7 +9,7 @@ use pinocchio::{
 use crate::borsh::Reader;
 use crate::checks::*;
 use crate::constants::*;
-use crate::error::EchamberError;
+use crate::error::ForeverinkError;
 use crate::events::{emit_cpi, PostCreated};
 use crate::mpl_core::{self, AttributeValue, CreateV2Accounts};
 use crate::state::*;
@@ -21,7 +21,12 @@ use crate::ID;
 /// Accounts: author (writable, signer), config, profile (writable), post (writable),
 /// collection (writable), core_authority, parent (optional), system_program, mpl_core_program,
 /// event_authority, program.
-/// Args: text: String.
+/// Args: text: String, image: Option<[u8; 32]>.
+///
+/// `image` is the Arweave id of the metadata JSON of the post (name, image, and so on).
+/// With an image, the Core `uri` is `config.uri_prefix + base64url(image)`. Without one, it is empty.
+/// The program cannot read Arweave. Thus, it cannot check that the image shows the text.
+/// A client that sends only the text (an older client) creates a post without an image.
 ///
 /// A client that sends no parent puts the address of this program in the `parent` position,
 /// as in Anchor.
@@ -31,21 +36,25 @@ pub fn process(accounts: &mut [AccountView], args: &[u8]) -> ProgramResult {
     else {
         return Err(ProgramError::NotEnoughAccountKeys);
     };
-    let text = Reader::instruction(args).string()?;
+    let mut reader = Reader::instruction(args);
+    let text = reader.string()?;
+    let image: Option<[u8; 32]> = if reader.is_empty() {
+        None
+    } else {
+        reader.option_bytes()?
+    };
 
     require_signer_writable(author)?;
     let config = Config::load(config)?;
     require_writable(profile)?;
     let mut profile_state = Profile::load(profile)?;
     if profile_state.authority != *author.address() {
-        return Err(EchamberError::Unauthorized.into());
+        return Err(ForeverinkError::Unauthorized.into());
     }
     let index = profile_state.post_count;
     let index_bytes = index.to_le_bytes();
-    let (expected_post, post_bump) = Address::find_program_address(
-        &[POST_SEED, profile.address().as_ref(), &index_bytes],
-        &ID,
-    );
+    let (expected_post, post_bump) =
+        Address::find_program_address(&[POST_SEED, profile.address().as_ref(), &index_bytes], &ID);
     require_address(post, &expected_post)?;
     require_writable(post)?;
     require_address(collection, &config.collection)?;
@@ -57,10 +66,10 @@ pub fn process(accounts: &mut [AccountView], args: &[u8]) -> ProgramResult {
     require_program(program, &ID)?;
 
     if text.trim().is_empty() {
-        return Err(EchamberError::EmptyPost.into());
+        return Err(ForeverinkError::EmptyPost.into());
     }
     if text.len() > config.max_post_len as usize {
-        return Err(EchamberError::PostTooLong.into());
+        return Err(ForeverinkError::PostTooLong.into());
     }
 
     let parent_key = if parent.address() == &ID {
@@ -69,7 +78,7 @@ pub fn process(accounts: &mut [AccountView], args: &[u8]) -> ProgramResult {
         let valid = parent.owned_by(&MPL_CORE_ID)
             && mpl_core::is_asset_in_collection(&parent.try_borrow()?, &config.collection);
         if !valid {
-            return Err(EchamberError::InvalidParent.into());
+            return Err(ForeverinkError::InvalidParent.into());
         }
         Some(*parent.address())
     };
@@ -89,9 +98,12 @@ pub fn process(accounts: &mut [AccountView], args: &[u8]) -> ProgramResult {
 
     let name = post_name(text);
     let mut uri = Vec::new();
-    if !config.renderer_uri.is_empty() {
-        uri.extend_from_slice(config.renderer_uri.as_bytes());
-        crate::encode::push_base58(&mut uri, post_key.as_array());
+    if let Some(image) = &image {
+        if config.uri_prefix.is_empty() {
+            return Err(ForeverinkError::NoUriPrefix.into());
+        }
+        uri.extend_from_slice(config.uri_prefix.as_bytes());
+        crate::encode::push_base64url(&mut uri, image);
     }
     // Resale royalties go to the author profile, not to a wallet.
     // Thus, the royalties stay with the author after a change of wallet.
@@ -125,7 +137,7 @@ pub fn process(accounts: &mut [AccountView], args: &[u8]) -> ProgramResult {
         &[Signer::from(&post_seeds), Signer::from(&authority_seeds)],
     )?;
 
-    profile_state.post_count = index.checked_add(1).ok_or(EchamberError::MathOverflow)?;
+    profile_state.post_count = index.checked_add(1).ok_or(ForeverinkError::MathOverflow)?;
     profile_state.store(profile)?;
 
     let event = PostCreated {
@@ -142,7 +154,10 @@ pub fn process(accounts: &mut [AccountView], args: &[u8]) -> ProgramResult {
 /// Returns the first `POST_NAME_MAX_CHARS` characters of the text on one line.
 /// Wallets show this name.
 pub fn post_name(text: &str) -> String {
-    let one_line: String = text.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    let one_line: String = text
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
     let trimmed = one_line.trim();
     let mut name: String = trimmed.chars().take(POST_NAME_MAX_CHARS).collect();
     if trimmed.chars().count() > POST_NAME_MAX_CHARS {

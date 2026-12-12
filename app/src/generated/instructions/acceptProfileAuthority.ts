@@ -38,7 +38,7 @@ import {
   type ResolvedInstructionAccount,
   type ResolvedInstructionAccountMeta,
 } from "@solana/kit/program-client-core";
-import { ECHAMBER_PROGRAM_ADDRESS } from "../programs";
+import { FOREVERINK_PROGRAM_ADDRESS } from "../programs";
 
 export const ACCEPT_PROFILE_AUTHORITY_DISCRIMINATOR: ReadonlyUint8Array =
   new Uint8Array([133, 15, 209, 177, 197, 182, 10, 117]);
@@ -50,7 +50,7 @@ export function getAcceptProfileAuthorityDiscriminatorBytes(): ReadonlyUint8Arra
 }
 
 export type AcceptProfileAuthorityInstruction<
-  TProgram extends string = typeof ECHAMBER_PROGRAM_ADDRESS,
+  TProgram extends string = typeof FOREVERINK_PROGRAM_ADDRESS,
   TAccountNewAuthority extends string | AccountMeta<string> = string,
   TAccountProfile extends string | AccountMeta<string> = string,
   TRemainingAccounts extends readonly AccountMeta<string>[] = [],
@@ -112,7 +112,7 @@ export type AcceptProfileAuthorityInput<
 export function getAcceptProfileAuthorityInstruction<
   TAccountNewAuthority extends InstructionSignerInput,
   TAccountProfile extends InstructionAccountInput,
-  TProgramAddress extends Address = typeof ECHAMBER_PROGRAM_ADDRESS,
+  TProgramAddress extends Address = typeof FOREVERINK_PROGRAM_ADDRESS,
 >(
   input: AcceptProfileAuthorityInput<TAccountNewAuthority, TAccountProfile>,
   config?: {
@@ -131,7 +131,7 @@ export function getAcceptProfileAuthorityInstruction<
 > {
   // Program address.
   const programAddressInput =
-    config?.programAddress ?? ECHAMBER_PROGRAM_ADDRESS;
+    config?.programAddress ?? FOREVERINK_PROGRAM_ADDRESS;
   const programAddress =
     typeof programAddressInput === "string"
       ? programAddressInput
@@ -179,7 +179,7 @@ export function getAcceptProfileAuthorityInstruction<
 }
 
 export type ParsedAcceptProfileAuthorityInstruction<
-  TProgram extends string = typeof ECHAMBER_PROGRAM_ADDRESS,
+  TProgram extends string = typeof FOREVERINK_PROGRAM_ADDRESS,
   TAccountMetas extends readonly AccountMeta[] = readonly AccountMeta[],
 > = {
   programAddress: Address<TProgram>;

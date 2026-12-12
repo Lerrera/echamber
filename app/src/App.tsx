@@ -12,7 +12,7 @@ import { ProfilePage } from "./components/ProfilePage";
 import { Skeleton } from "./components/Skeleton";
 import { Toast } from "./components/Toast";
 import { TopBar } from "./components/TopBar";
-import { useEchamberData, useNow, useThread, useTransaction } from "./hooks";
+import { useForeverinkData, useNow, useThread, useTransaction } from "./hooks";
 import { acceptProfileAuthority, shortAddress, type Post, type ProfileEntry } from "./lib";
 import { goBack, useRoute } from "./route";
 
@@ -23,7 +23,7 @@ export function App() {
   const client = useClient<AppClient>();
   const connected = useConnectedWallet(client);
   const wallet = connected ? address(connected.account.address) : null;
-  const { data, loading, error, refresh, byAddress, mine, pending } = useEchamberData(
+  const { data, loading, error, refresh, byAddress, mine, pending } = useForeverinkData(
     client.rpc,
     wallet,
   );
@@ -83,6 +83,7 @@ export function App() {
   };
 
   const maxBytes = data?.config.maxPostLen ?? 500;
+  const withImage = Boolean(data?.config.uriPrefix);
 
   let content: ReactNode;
   switch (route.kind) {
@@ -118,6 +119,7 @@ export function App() {
             profile={mine}
             blockedHint={composeHint}
             maxBytes={maxBytes}
+            withImage={withImage}
             replyTo={null}
             tx={tx}
             onPosted={setFresh}
@@ -180,6 +182,7 @@ export function App() {
               <Compose
                 profile={mine}
                 maxBytes={maxBytes}
+                withImage={withImage}
                 replyTo={route.address}
                 tx={tx}
                 onPosted={setFresh}

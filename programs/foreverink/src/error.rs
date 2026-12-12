@@ -5,14 +5,14 @@ use crate::encode::push_u64;
 use crate::log::log;
 
 /// The custom errors of the program. The codes start at 6000, as in Anchor.
-/// The order must agree with the `errors` list in `idl/echamber.json`.
+/// The order must agree with the `errors` list in `idl/foreverink.json`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u32)]
-pub enum EchamberError {
+pub enum ForeverinkError {
     Unauthorized = 6000,
     InvalidRoyalty,
     InvalidMaxPostLen,
-    RendererUriTooLong,
+    UriPrefixTooLong,
     InvalidCollectionMetadata,
     EmptyPost,
     PostTooLong,
@@ -22,15 +22,16 @@ pub enum EchamberError {
     NoPendingAuthority,
     NothingToWithdraw,
     MathOverflow,
+    NoUriPrefix,
 }
 
-impl EchamberError {
+impl ForeverinkError {
     pub fn name(self) -> &'static str {
         match self {
             Self::Unauthorized => "Unauthorized",
             Self::InvalidRoyalty => "InvalidRoyalty",
             Self::InvalidMaxPostLen => "InvalidMaxPostLen",
-            Self::RendererUriTooLong => "RendererUriTooLong",
+            Self::UriPrefixTooLong => "UriPrefixTooLong",
             Self::InvalidCollectionMetadata => "InvalidCollectionMetadata",
             Self::EmptyPost => "EmptyPost",
             Self::PostTooLong => "PostTooLong",
@@ -40,6 +41,7 @@ impl EchamberError {
             Self::NoPendingAuthority => "NoPendingAuthority",
             Self::NothingToWithdraw => "NothingToWithdraw",
             Self::MathOverflow => "MathOverflow",
+            Self::NoUriPrefix => "NoUriPrefix",
         }
     }
 
@@ -48,7 +50,7 @@ impl EchamberError {
             Self::Unauthorized => "Signer is not allowed to perform this action",
             Self::InvalidRoyalty => "Royalty basis points are out of range",
             Self::InvalidMaxPostLen => "Max post length is out of range",
-            Self::RendererUriTooLong => "Renderer URI is too long",
+            Self::UriPrefixTooLong => "URI prefix is too long",
             Self::InvalidCollectionMetadata => "Collection name or URI is too long",
             Self::EmptyPost => "Post text is empty",
             Self::PostTooLong => "Post text is too long",
@@ -58,6 +60,7 @@ impl EchamberError {
             Self::NoPendingAuthority => "Signer is not the pending authority",
             Self::NothingToWithdraw => "Nothing to withdraw",
             Self::MathOverflow => "Arithmetic overflow",
+            Self::NoUriPrefix => "Post images are off: the URI prefix is empty",
         }
     }
 
@@ -76,9 +79,9 @@ impl EchamberError {
     }
 }
 
-impl From<EchamberError> for ProgramError {
+impl From<ForeverinkError> for ProgramError {
     #[cold]
-    fn from(error: EchamberError) -> Self {
+    fn from(error: ForeverinkError) -> Self {
         log(&error.log_line());
         ProgramError::Custom(error as u32)
     }
@@ -91,11 +94,11 @@ mod tests {
     #[test]
     fn anchor_log_format() {
         assert_eq!(
-            EchamberError::PostTooLong.log_line(),
+            ForeverinkError::PostTooLong.log_line(),
             b"AnchorError occurred. Error Code: PostTooLong. Error Number: 6006. \
               Error Message: Post text is too long."
                 .to_vec()
         );
-        assert_eq!(EchamberError::MathOverflow as u32, 6012);
+        assert_eq!(ForeverinkError::MathOverflow as u32, 6012);
     }
 }

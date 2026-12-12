@@ -12,6 +12,7 @@ export * from "./createProfile";
 export * from "./initialize";
 export * from "./proposeProfileAuthority";
 export * from "./transferAdmin";
+export * from "./updateCollection";
 export * from "./updateConfig";
 export * from "./updateProfile";
 export * from "./withdrawEarnings";
