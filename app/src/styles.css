@@ -1063,6 +1063,30 @@ a.tag:hover {
   font-weight: 600;
 }
 
+/* A future plan: a bold title and a short paragraph. */
+.plan {
+  padding: 18px 0 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.plan + .plan {
+  border-top: 1px solid var(--line);
+}
+
+.plan-title {
+  font-size: 20px;
+  font-weight: 760;
+  font-stretch: 112%;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.plan p {
+  max-width: 60ch;
+}
+
 /* Numbered steps: 01, 02, ... in a narrow column on the left. */
 .steps {
   margin: 0;
@@ -1093,6 +1117,219 @@ a.tag:hover {
 
 .step strong {
   font-weight: 720;
+}
+
+/* ---- Diagrams on the "How it works" page: thin black frames, square corners, no fills.
+   Blue marks only the part that belongs to the user (the share of the author). */
+.diagram {
+  margin: 18px 0 4px;
+}
+
+/* Boxes in a row. A thin arrow in the gap joins each box to the next. */
+.flow {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  gap: 28px;
+}
+
+.flow-node {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 10px 12px 11px;
+  border: 1px solid var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.25;
+}
+
+.flow-node strong {
+  font-weight: 720;
+}
+
+.flow-node span {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.flow-node + .flow-node::before {
+  content: "→";
+  position: absolute;
+  top: 50%;
+  left: -22px;
+  transform: translateY(-50%);
+  font-size: 17px;
+  line-height: 1;
+}
+
+/* The fields of a post NFT. */
+.anatomy {
+  border: 1px solid var(--ink);
+}
+
+.anatomy-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--ink);
+}
+
+.anatomy-head strong {
+  font-weight: 760;
+}
+
+.anatomy-head span,
+.anatomy-group {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.anatomy dl {
+  margin: 0;
+}
+
+.anatomy-group {
+  padding: 12px 14px 2px;
+  font-weight: 700;
+}
+
+.anatomy-row {
+  display: grid;
+  grid-template-columns: 104px 1fr;
+  gap: 2px 14px;
+  padding: 7px 14px;
+  font-size: 15px;
+}
+
+.anatomy-row + .anatomy-row {
+  border-top: 1px solid var(--line);
+}
+
+.anatomy dt {
+  font-weight: 700;
+  font-stretch: 90%;
+}
+
+.anatomy dd {
+  margin: 0;
+}
+
+/* A thread: each reply hangs under its parent on a thin line. */
+.thread,
+.thread ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.thread ul {
+  margin-left: 18px;
+  padding-left: 18px;
+  border-left: 1px solid var(--line);
+}
+
+.thread li {
+  padding-top: 8px;
+}
+
+.thread > li {
+  padding-top: 0;
+}
+
+.thread-post {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 6px 12px;
+  border: 1px solid var(--ink);
+  font-weight: 700;
+}
+
+.thread-post em {
+  font-style: normal;
+  font-weight: 500;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* A bar in parts. A 2px white gap separates the parts. Labels sit under the bar. */
+.split-bar {
+  display: flex;
+  gap: 2px;
+  height: 22px;
+}
+
+.split-part {
+  flex: 0 1 0;
+  min-width: 6px;
+}
+
+.split-part.ink,
+.split-swatch.ink {
+  background: var(--ink);
+}
+
+.split-part.muted,
+.split-swatch.muted {
+  background: var(--muted);
+}
+
+.split-part.accent,
+.split-swatch.accent {
+  background: var(--accent);
+}
+
+.split-legend {
+  margin: 0;
+  padding: 10px 0 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  font-size: 15px;
+}
+
+.split-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.split-legend strong {
+  font-weight: 700;
+}
+
+.split-swatch {
+  width: 10px;
+  height: 10px;
+}
+
+.about-steps {
+  margin-top: 6px;
+}
+
+/* Without room for a row, the flow boxes stack, and the arrows point down. */
+@media (max-width: 600px) {
+  .flow {
+    flex-direction: column;
+    gap: 26px;
+  }
+
+  .flow-node + .flow-node::before {
+    content: "↓";
+    top: -22px;
+    left: 14px;
+    transform: none;
+  }
+
+  .anatomy-row {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Two columns: a term, then its value. One column on small screens. */

@@ -27,7 +27,7 @@ export function volumeOf(text: string): Volume {
 }
 
 /** Metaplex Core adds this create fee to each new asset. */
-const CORE_CREATE_FEE_SOL = 0.0015;
+export const CORE_CREATE_FEE_SOL = 0.0015;
 /** Mainnet and devnet values, from the end-to-end tests: 41 bytes cost 0.0012 SOL of rent. */
 const RENT_SOL_AT_41_BYTES = 0.0012;
 const RENT_SOL_PER_BYTE = 0.0012 / 459;

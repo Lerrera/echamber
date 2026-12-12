@@ -230,7 +230,7 @@ function Intro() {
     <p className="intro">
       Every post here is an NFT on Solana. The text lives on-chain, not on a server. Nobody can edit
       it. Hold it, sell it, or burn it. Connect a wallet to post.{" "}
-      <a className="text-link" href="#/about">
+      <a className="text-link" href="#/about/how-it-works">
         How it works
       </a>
     </p>
