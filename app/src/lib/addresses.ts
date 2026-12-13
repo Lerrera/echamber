@@ -5,7 +5,12 @@ import {
   getU64Encoder,
   type Address,
 } from "@solana/kit";
-import { FOREVERINK_PROGRAM_ADDRESS, findConfigPda, findCoreAuthorityPda } from "../generated";
+import {
+  FOREVERINK_PROGRAM_ADDRESS,
+  findCollectionPda,
+  findConfigPda,
+  findCoreAuthorityPda,
+} from "../generated";
 
 export const MPL_CORE_PROGRAM_ADDRESS = address("CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d");
 export const SYSTEM_PROGRAM_ADDRESS = address("11111111111111111111111111111111");
@@ -27,6 +32,17 @@ export async function postAddress(profile: Address, index: bigint | number): Pro
 export async function configAddress(): Promise<Address> {
   const [config] = await findConfigPda();
   return config;
+}
+
+let collection: Promise<Address> | undefined;
+
+/**
+ * The Core collection of all posts: PDA(["collection"]). `initialize` writes this address into
+ * the config, and no instruction changes it. Thus, the app does not read the config for it.
+ */
+export function collectionAddress(): Promise<Address> {
+  collection ??= findCollectionPda().then(([address]) => address);
+  return collection;
 }
 
 export async function coreAuthorityAddress(): Promise<Address> {

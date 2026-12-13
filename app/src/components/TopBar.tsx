@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   useConnect,
   useConnectedWallet,
@@ -12,7 +12,7 @@ import { explorerAddressUrl } from "../explorer";
 import { useCopy } from "../hooks";
 import { shortAddress, type ProfileEntry } from "../lib";
 import { aboutHref, hrefFor, profileHref } from "../route";
-import { NETWORK } from "../ui";
+import { NETWORK, OPEN_SETTINGS_EVENT } from "../ui";
 import { Dialog } from "./Dialog";
 import { Menu } from "./Menu";
 
@@ -31,6 +31,12 @@ export function TopBar({
   onAbout: boolean;
 }) {
   const [settings, setSettings] = useState(false);
+  // Other parts of the page can open the settings, for example the note about the RPC limit.
+  useEffect(() => {
+    const open = () => setSettings(true);
+    window.addEventListener(OPEN_SETTINGS_EVENT, open);
+    return () => window.removeEventListener(OPEN_SETTINGS_EVENT, open);
+  }, []);
   return (
     <header className="topbar">
       <div className="topbar-inner">

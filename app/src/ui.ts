@@ -5,6 +5,14 @@ import { utf8Length } from "./lib";
 /** The source code of the program and this app. */
 export const SOURCE_URL = "https://github.com/Lerrera/foreverink";
 
+/** The top bar opens the settings when the window gets this event. */
+export const OPEN_SETTINGS_EVENT = "foreverink:open-settings";
+
+/** Opens the settings dialog from any part of the page. */
+export function openSettings(): void {
+  window.dispatchEvent(new Event(OPEN_SETTINGS_EVENT));
+}
+
 /** "solana:devnet" gives "devnet". */
 export const NETWORK = CHAIN.replace(/^solana:/, "");
 

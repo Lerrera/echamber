@@ -19,7 +19,7 @@ import {
   type Config,
   type Profile,
 } from "../generated";
-import { configAddress, postAddress } from "./addresses";
+import { collectionAddress, configAddress, postAddress } from "./addresses";
 import { decodeCoreAsset } from "./core";
 
 export type ForeverinkRpc = Rpc<SolanaRpcApi>;
@@ -98,48 +98,28 @@ export async function findPendingProfiles(
 
 export type PostRef = { profile: Address; index: bigint };
 
-/** Loads posts by profile and index. The result does not contain burned or missing posts. */
-export async function loadPosts(rpc: ForeverinkRpc, refs: PostRef[]): Promise<Post[]> {
-  const collection = (await fetchForeverinkConfig(rpc)).collection;
-  const addresses = await Promise.all(refs.map((ref) => postAddress(ref.profile, ref.index)));
-  const posts: Post[] = [];
-  for (let start = 0; start < addresses.length; start += MAX_ACCOUNTS_PER_REQUEST) {
-    const chunk = addresses.slice(start, start + MAX_ACCOUNTS_PER_REQUEST);
-    const { value } = await rpc.getMultipleAccounts(chunk, { encoding: "base64" }).send();
-    value.forEach((account, offset) => {
-      if (!account) return;
-      const ref = refs[start + offset];
-      const asset = decodeCoreAsset({
-        address: chunk[offset],
-        data: base64.encode(account.data[0]) as Uint8Array,
-        owner: account.owner,
-        lamports: account.lamports,
-      });
-      // Do not trust on-chain data. Accept only assets in the foreverink collection.
-      if (!asset || asset.collection !== collection) return;
-      posts.push({
-        address: chunk[offset],
-        authorProfile: ref.profile,
-        index: ref.index,
-        text: asset.attributes.text ?? "",
-        createdAt: Number(asset.attributes.created_at ?? 0),
-        parent: (asset.attributes.parent as Address | undefined) ?? null,
-        owner: asset.owner,
-      });
-    });
-  }
-  return posts;
-}
+type EncodedAccount = { data: readonly [string, string]; owner: Address; lamports: bigint };
 
 /**
- * Loads one post from its address, for example from a shared link.
- * Returns null if the account is not a live foreverink post.
+ * Reads accounts with getMultipleAccounts, 100 addresses in each request. The requests run at the
+ * same time. The RPC transport of the app keeps them inside the limits of the RPC.
  */
-export async function loadPost(rpc: ForeverinkRpc, address: Address): Promise<Post | null> {
-  const [{ value: account }, collection] = await Promise.all([
-    rpc.getAccountInfo(address, { encoding: "base64" }).send(),
-    fetchForeverinkConfig(rpc).then((config) => config.collection),
-  ]);
+async function fetchAccounts(
+  rpc: ForeverinkRpc,
+  addresses: Address[],
+): Promise<(EncodedAccount | null)[]> {
+  const chunks: Address[][] = [];
+  for (let start = 0; start < addresses.length; start += MAX_ACCOUNTS_PER_REQUEST) {
+    chunks.push(addresses.slice(start, start + MAX_ACCOUNTS_PER_REQUEST));
+  }
+  const results = await Promise.all(
+    chunks.map((chunk) => rpc.getMultipleAccounts(chunk, { encoding: "base64" }).send()),
+  );
+  return results.flatMap((result) => result.value);
+}
+
+/** Decodes a post. Do not trust on-chain data: accept only assets in the foreverink collection. */
+function decodePost(address: Address, account: EncodedAccount | null, collection: Address) {
   if (!account) return null;
   const asset = decodeCoreAsset({
     address,
@@ -147,16 +127,19 @@ export async function loadPost(rpc: ForeverinkRpc, address: Address): Promise<Po
     owner: account.owner,
     lamports: account.lamports,
   });
-  if (!asset || asset.collection !== collection) return null;
-  const { author, index } = asset.attributes;
-  if (!author || !isAddress(author) || !index || !/^\d+$/.test(index)) return null;
-  // Do not trust the attributes alone. The address must be the post PDA of the author.
-  const expected = await postAddress(author, BigInt(index));
-  if (expected !== address) return null;
+  return asset && asset.collection === collection ? asset : null;
+}
+
+function toPost(
+  address: Address,
+  asset: NonNullable<ReturnType<typeof decodePost>>,
+  authorProfile: Address,
+  index: bigint,
+): Post {
   return {
     address,
-    authorProfile: author,
-    index: BigInt(index),
+    authorProfile,
+    index,
     text: asset.attributes.text ?? "",
     createdAt: Number(asset.attributes.created_at ?? 0),
     parent: (asset.attributes.parent as Address | undefined) ?? null,
@@ -164,8 +147,65 @@ export async function loadPost(rpc: ForeverinkRpc, address: Address): Promise<Po
   };
 }
 
+/** Loads posts by profile and index. The result does not contain burned or missing posts. */
+export async function loadPosts(rpc: ForeverinkRpc, refs: PostRef[]): Promise<Post[]> {
+  const [collection, addresses] = await Promise.all([
+    collectionAddress(),
+    Promise.all(refs.map((ref) => postAddress(ref.profile, ref.index))),
+  ]);
+  const accounts = await fetchAccounts(rpc, addresses);
+  const posts: Post[] = [];
+  accounts.forEach((account, i) => {
+    const asset = decodePost(addresses[i], account, collection);
+    if (asset) posts.push(toPost(addresses[i], asset, refs[i].profile, refs[i].index));
+  });
+  return posts;
+}
+
+/**
+ * Loads posts from their addresses, for example from links and parent posts.
+ * The map has null for each address that is not a live foreverink post.
+ */
+export async function loadPostsByAddress(
+  rpc: ForeverinkRpc,
+  addresses: Address[],
+): Promise<Map<Address, Post | null>> {
+  const [collection, accounts] = await Promise.all([
+    collectionAddress(),
+    fetchAccounts(rpc, addresses),
+  ]);
+  const posts = await Promise.all(
+    accounts.map(async (account, i) => {
+      const address = addresses[i];
+      const asset = decodePost(address, account, collection);
+      if (!asset) return null;
+      const { author, index } = asset.attributes;
+      if (!author || !isAddress(author) || !index || !/^\d+$/.test(index)) return null;
+      // Do not trust the attributes alone. The address must be the post PDA of the author.
+      if ((await postAddress(author, BigInt(index))) !== address) return null;
+      return toPost(address, asset, author, BigInt(index));
+    }),
+  );
+  return new Map(addresses.map((address, i) => [address, posts[i]]));
+}
+
+/**
+ * Loads one post from its address, for example from a shared link.
+ * Returns null if the account is not a live foreverink post.
+ */
+export async function loadPost(rpc: ForeverinkRpc, address: Address): Promise<Post | null> {
+  return (await loadPostsByAddress(rpc, [address])).get(address) ?? null;
+}
+
 function newestFirst(a: Post, b: Post): number {
   return b.createdAt - a.createdAt || Number(b.index - a.index);
+}
+
+/** Joins lists of posts, newest first. A post that is in two lists shows one time. */
+export function mergePosts(...lists: Post[][]): Post[] {
+  const byAddress = new Map<Address, Post>();
+  for (const list of lists) for (const post of list) byAddress.set(post.address, post);
+  return [...byAddress.values()].sort(newestFirst);
 }
 
 function latestRefs(profile: ProfileEntry, count: number): PostRef[] {
@@ -178,18 +218,80 @@ function latestRefs(profile: ProfileEntry, count: number): PostRef[] {
 }
 
 /**
- * Loads the newest posts of all profiles.
- * The app reads the last `perProfile` posts of each profile, then sorts them by time.
+ * The next index to read for each profile. The feed did not load the posts below this index yet.
+ * A profile without an entry starts at its newest post.
  */
+export type FeedCursor = ReadonlyMap<Address, bigint>;
+
+export type FeedOptions = {
+  /** The maximum number of getMultipleAccounts requests (100 posts each) for one page. */
+  maxRequests?: number;
+  /** The maximum number of posts of one profile in one page. */
+  perProfile?: number;
+};
+
+export type FeedPlan = { refs: PostRef[]; cursor: FeedCursor; more: boolean };
+
+/**
+ * Chooses the posts of the next feed page. A page reads at most `maxRequests × 100` posts for
+ * any number of profiles. Each profile gives its newest posts that the feed did not load yet.
+ * If the budget cannot give one post to each profile, the profiles with the most posts to read
+ * go first. `more` is true while some posts are not loaded.
+ */
+export function planFeed(
+  profiles: ProfileEntry[],
+  cursor: FeedCursor = new Map(),
+  options: FeedOptions = {},
+): FeedPlan {
+  const { maxRequests = 10, perProfile = 20 } = options;
+  const budget = maxRequests * MAX_ACCOUNTS_PER_REQUEST;
+  const nextOf = (profile: ProfileEntry) => cursor.get(profile.address) ?? profile.data.postCount;
+  const open = profiles
+    .map((profile) => ({ address: profile.address, next: nextOf(profile) }))
+    .filter((entry) => entry.next > 0n)
+    // The most posts to read first. The address keeps the order stable.
+    .sort((a, b) =>
+      a.next !== b.next ? (a.next > b.next ? -1 : 1) : a.address < b.address ? -1 : 1,
+    );
+  const share = Math.max(1, Math.min(perProfile, Math.floor(budget / Math.max(1, open.length))));
+
+  const refs: PostRef[] = [];
+  const next = new Map(cursor);
+  for (const entry of open) {
+    const room = budget - refs.length;
+    if (room <= 0) break;
+    let take = BigInt(Math.min(share, room));
+    if (take > entry.next) take = entry.next;
+    for (let index = entry.next - 1n; index >= entry.next - take; index--) {
+      refs.push({ profile: entry.address, index });
+    }
+    next.set(entry.address, entry.next - take);
+  }
+  const more = profiles.some((profile) => (next.get(profile.address) ?? profile.data.postCount) > 0n);
+  return { refs, cursor: next, more };
+}
+
+export type FeedPage = { posts: Post[]; cursor: FeedCursor; more: boolean };
+
+/** Loads the next page of the feed, newest first. Without a cursor, it loads the first page. */
+export async function loadFeedPage(
+  rpc: ForeverinkRpc,
+  profiles: ProfileEntry[],
+  cursor?: FeedCursor,
+  options?: FeedOptions,
+): Promise<FeedPage> {
+  const plan = planFeed(profiles, cursor, options);
+  const posts = await loadPosts(rpc, plan.refs);
+  return { posts: posts.sort(newestFirst), cursor: plan.cursor, more: plan.more };
+}
+
+/** Loads the newest posts of all profiles: the first page of the feed. */
 export async function loadFeed(
   rpc: ForeverinkRpc,
   profiles: ProfileEntry[],
-  options: { perProfile?: number; limit?: number } = {},
+  options?: FeedOptions,
 ): Promise<Post[]> {
-  const { perProfile = 20, limit = 100 } = options;
-  const refs = profiles.flatMap((profile) => latestRefs(profile, perProfile));
-  const posts = await loadPosts(rpc, refs);
-  return posts.sort(newestFirst).slice(0, limit);
+  return (await loadFeedPage(rpc, profiles, undefined, options)).posts;
 }
 
 /** Loads the newest posts of one author. */

@@ -1829,3 +1829,22 @@ a.tag:hover {
     animation: none;
   }
 }
+
+/* ---------------------------------------------------------------- Feed pages and RPC limit */
+
+/* The end of the feed list: the button that reads the next page of posts. */
+.load-older {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px 0 32px;
+}
+
+.load-older .tx-note {
+  align-self: stretch;
+}
+
+.page > .rpc-wait {
+  margin-top: 16px;
+}
