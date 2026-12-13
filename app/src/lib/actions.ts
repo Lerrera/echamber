@@ -12,7 +12,7 @@ import {
   getUpdateProfileInstruction,
   getWithdrawEarningsInstruction,
 } from "../generated";
-import { postAddress } from "./addresses";
+import { collectionAddress, postAddress } from "./addresses";
 import { getCoreBurnInstruction, getCoreTransferInstruction } from "./core";
 import { fetchForeverinkConfig, type ForeverinkRpc } from "./feed";
 
@@ -120,10 +120,9 @@ export async function acceptProfileAuthority(client: ForeverinkClient, profile: 
 }
 
 export async function transferPost(client: ForeverinkClient, post: Address, newOwner: Address) {
-  const config = await fetchForeverinkConfig(client.rpc);
   const instruction = getCoreTransferInstruction({
     asset: post,
-    collection: config.collection,
+    collection: await collectionAddress(),
     owner: client.identity,
     newOwner,
   });
@@ -131,10 +130,9 @@ export async function transferPost(client: ForeverinkClient, post: Address, newO
 }
 
 export async function burnPost(client: ForeverinkClient, post: Address) {
-  const config = await fetchForeverinkConfig(client.rpc);
   const instruction = getCoreBurnInstruction({
     asset: post,
-    collection: config.collection,
+    collection: await collectionAddress(),
     owner: client.identity,
   });
   await client.sendTransaction([instruction]);

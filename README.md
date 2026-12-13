@@ -199,6 +199,19 @@ The app in `app/` is a static React site. It reads all data from a Solana RPC, a
 
 To load the feed, the app finds all profiles with `getProgramAccounts`. Then it derives the post addresses and loads the posts with `getMultipleAccounts`.
 
+### RPC limits
+
+The app works with the free public RPC. That RPC counts the requests of each IP address in a window of 10 seconds. The Solana docs give 100 requests in total and 40 for one method. After the limit, the RPC answers HTTP 429 with `Retry-After: 10`. The RPC does not expose its rate-limit headers to browsers.
+
+Thus, all requests of the app go through one limiter (`app/src/lib/rpc-budget.ts`):
+
+- At most 80 requests in 10 seconds, at most 30 for one method, and at most 4 at the same time. The rest of the limit stays free for the wallet and for other tabs.
+- A request that does not fit waits. After 10 seconds, it can go.
+- After an HTTP 429, all requests wait 10 seconds, because the limit is for the IP address. After 3 refusals, the request fails with a clear message.
+- When a request waits longer than 1 second, the page shows "Waiting for the RPC limit…" with a link to the settings, where the user can set a different RPC.
+
+A feed page reads at most 1,000 posts (10 requests of 100 accounts) for any number of profiles. The page takes the newest posts of each profile, at most 20. If 1,000 posts cannot give one post to each profile, the profiles with the most posts go first. "Load older posts" reads the next page. Thus, opening the feed takes at most 12 requests: the config, the profiles, and at most 10 post requests.
+
 The app uses path routes, for example `/post/<address>`. Thus, the host must answer each path that is not a file with `index.html`. On Cloudflare, `app/wrangler.jsonc` does that (`"not_found_handling": "single-page-application"`). The site must be at the root of its domain. Old links with a hash, for example `/#/post/<address>`, still work: the app changes them to the path.
 
 The app uses `@solana/kit` plugin clients and a client that Codama generates from the IDL. It sends v1 transactions. For a wallet that cannot sign v1, it uses v0 or legacy transactions. All foreverink transactions fit in 1232 bytes.
@@ -208,6 +221,7 @@ cd app
 npm install
 npm run codegen   # Generates the typed client in src/generated/ from idl/foreverink.json.
 npm run dev       # Starts a development server.
+npm test          # Runs the tests of the RPC limiter and the feed plan.
 npm run build     # Makes the static site in app/dist/.
 ```
 
@@ -260,7 +274,7 @@ Metaplex Core adds a create fee of 0.0015 SOL to each new asset. This fee is not
 
 - **Rate of new posts:** Core writes to the collection account at each mint, because it counts the assets in the collection. Thus, the network processes new posts one at a time through this account. The estimated limit is several hundred posts per second. If the protocol reaches this limit, divide the posts between more collections.
 - **Images:** The image depends on Arweave and on the gateway in `uri_prefix`. If the gateway goes offline, the files stay on Arweave under the same id, but the post links to that gateway. Posts from before the image upgrade have no image. Turbo can change its free size. An image above that size fails to upload, and then the post fails.
-- **Feed size:** The app reads all profiles with `getProgramAccounts`, and the last 20 posts of each profile. With many profiles, this read becomes slow. Some public RPCs also limit `getProgramAccounts`. A DAS feed or an indexer is the next step.
+- **Feed size:** The app reads all profiles with `getProgramAccounts`. A feed page then reads at most 1,000 posts (see [RPC limits](#rpc-limits)). With more than 1,000 profiles, the first page shows one post of the profiles with the most posts, not the newest posts of all profiles. A `last_post_at` field in the profile, a DAS feed, or an indexer is the next step.
 - **Replies:** A reply can answer a post, but not another reply. Thus, a thread has one level. The app shows only the replies in the posts that it loaded. To show all replies to a post, a client needs an indexer. A future indexer will read the `PostCreated` events.
 
 ## Open decisions

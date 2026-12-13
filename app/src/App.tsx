@@ -11,6 +11,7 @@ import { ProfileForm } from "./components/ProfileForm";
 import { ProfilePage } from "./components/ProfilePage";
 import { Skeleton } from "./components/Skeleton";
 import { TopBar } from "./components/TopBar";
+import { RpcWait } from "./components/RpcWait";
 import { TxAnnouncer, TxNote } from "./components/TxNote";
 import { useForeverinkData, useNow, useStoredFlag, useThread, useTransaction } from "./hooks";
 import { acceptProfileAuthority, shortAddress, type Post, type ProfileEntry } from "./lib";
@@ -25,10 +26,19 @@ export function App() {
   const client = useClient<AppClient>();
   const connected = useConnectedWallet(client);
   const wallet = connected ? address(connected.account.address) : null;
-  const { data, loading, error, refresh, byAddress, mine, pending } = useForeverinkData(
-    client.rpc,
-    wallet,
-  );
+  const {
+    data,
+    loading,
+    error,
+    refresh,
+    byAddress,
+    mine,
+    pending,
+    more,
+    loadOlder,
+    olderLoading,
+    olderError,
+  } = useForeverinkData(client.rpc, wallet);
   // Pages with their own data (profiles, threads) load again when this value changes.
   const [refreshKey, setRefreshKey] = useState(0);
   const reload = () => {
@@ -174,6 +184,7 @@ export function App() {
                   </button>
                 </div>
               </nav>
+              <RpcWait />
             </div>
           </div>
 
@@ -196,6 +207,23 @@ export function App() {
               {posts.length > 0 && (
                 <div className="list">{posts.map((post) => renderPost(post))}</div>
               )}
+              {data && more && (!bag || wallet) && (
+                <div className="load-older">
+                  <button
+                    type="button"
+                    className="button"
+                    disabled={olderLoading}
+                    onClick={() => void loadOlder()}
+                  >
+                    {olderLoading ? "Loading…" : "Load older posts"}
+                  </button>
+                  {olderError && (
+                    <div className="tx-note failed">
+                      <span className="tx-note-text">{olderError}</span>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </>
@@ -215,6 +243,7 @@ export function App() {
           known={postsByAddress}
           feed={feed}
           loaded={data !== null}
+          refreshKey={refreshKey}
           renderPost={renderPost}
           reply={(focused) =>
             // Replies cannot have replies. The program refuses them, so do not offer the box.
@@ -272,7 +301,11 @@ export function App() {
   return (
     <div className={feedLayout ? "shell fixed" : "shell"}>
       <TopBar client={client} profile={mine} onAbout={route.kind === "about"} />
-      <main className={feedLayout ? "feed" : "page"}>{content}</main>
+      <main className={feedLayout ? "feed" : "page"}>
+        {/* The feed shows the note in its head, which does not scroll. */}
+        {!feedLayout && <RpcWait />}
+        {content}
+      </main>
       <TxAnnouncer status={tx.status} />
     </div>
   );
@@ -341,15 +374,17 @@ type ThreadProps = {
   known: Map<Address, Post>;
   feed: Post[];
   loaded: boolean;
+  /** Changes after each refresh. The thread then loads the posts that are not in the feed again. */
+  refreshKey: unknown;
   renderPost: (post: Post, variant?: PostVariant, showContext?: boolean) => ReactNode;
   /** The part under the selected post: the reply box, or a note why there is none. */
   reply: (focused: Post) => ReactNode;
 };
 
-function Thread({ focus, known, feed, loaded, renderPost, reply }: ThreadProps) {
+function Thread({ focus, known, feed, loaded, refreshKey, renderPost, reply }: ThreadProps) {
   const client = useClient<AppClient>();
   // Wait for the feed. Most posts are in it, so the thread does not load them again.
-  const thread = useThread(client.rpc, loaded ? focus : null, known);
+  const thread = useThread(client.rpc, loaded ? focus : null, known, refreshKey);
   const replies = useMemo(
     () =>
       feed

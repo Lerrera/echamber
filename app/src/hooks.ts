@@ -1,18 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { unwrapOption, type Address } from "@solana/kit";
 import { useConnectedWallet } from "@solana/kit-plugin-wallet/react";
 import { useAction, useClient } from "@solana/react";
-import { sendingClient, type AppClient } from "./client";
+import { rpcBudget, sendingClient, type AppClient } from "./client";
 import type { Config } from "./generated";
 import {
   describeError,
   fetchForeverinkConfig,
   fetchOtterStatus,
   loadAuthorPosts,
-  loadFeed,
+  loadFeedPage,
   loadPost,
+  loadPostsByAddress,
   loadProfiles,
+  mergePosts,
   programHash,
+  type FeedCursor,
   type ForeverinkClient,
   type ForeverinkRpc,
   type OtterStatus,
@@ -23,16 +26,62 @@ import {
 export type ForeverinkData = {
   config: Config;
   profiles: ProfileEntry[];
+  /** The loaded posts, newest first. */
   feed: Post[];
 };
 
-/** Loads the config, all profiles, and the feed. Call `refresh` after each transaction. */
+type FeedState = ForeverinkData & { cursor: FeedCursor; more: boolean };
+
+/** The older feed pages that the user loaded after the first page. */
+type OlderPages = { base: FeedState; posts: Post[]; cursor: FeedCursor; more: boolean };
+
+/**
+ * Loads the config, all profiles, and the first page of the feed. Call `refresh` after each
+ * transaction. A page reads a fixed number of posts. `loadOlder` reads the next page.
+ */
 export function useForeverinkData(rpc: ForeverinkRpc, wallet: Address | null) {
-  const load = useAction(async (_signal: AbortSignal): Promise<ForeverinkData> => {
+  const load = useAction(async (_signal: AbortSignal): Promise<FeedState> => {
     const [config, profiles] = await Promise.all([fetchForeverinkConfig(rpc), loadProfiles(rpc)]);
-    const feed = await loadFeed(rpc, profiles);
-    return { config, profiles, feed };
+    const page = await loadFeedPage(rpc, profiles);
+    return { config, profiles, feed: page.posts, cursor: page.cursor, more: page.more };
   });
+  const [older, setOlder] = useState<OlderPages | null>(null);
+  const [olderLoading, setOlderLoading] = useState(false);
+  const [olderError, setOlderError] = useState<string | null>(null);
+
+  // A refresh starts a new first page. The older pages of the last load do not apply to it.
+  const base = load.data ?? null;
+  const pages = older && older.base === base ? older : null;
+  const data = useMemo<ForeverinkData | null>(
+    () =>
+      base && {
+        config: base.config,
+        profiles: base.profiles,
+        feed: pages ? mergePosts(base.feed, pages.posts) : base.feed,
+      },
+    [base, pages],
+  );
+  const cursor = pages?.cursor ?? base?.cursor;
+  const more = pages ? pages.more : (base?.more ?? false);
+
+  const loadOlder = async () => {
+    if (!base || !cursor || olderLoading) return;
+    setOlderLoading(true);
+    setOlderError(null);
+    try {
+      const page = await loadFeedPage(rpc, base.profiles, cursor);
+      setOlder((current) => ({
+        base,
+        posts: [...(current?.base === base ? current.posts : []), ...page.posts],
+        cursor: page.cursor,
+        more: page.more,
+      }));
+    } catch (error) {
+      setOlderError(describeError(error));
+    } finally {
+      setOlderLoading(false);
+    }
+  };
 
   useEffect(() => {
     load.dispatch();
@@ -41,20 +90,25 @@ export function useForeverinkData(rpc: ForeverinkRpc, wallet: Address | null) {
   }, []);
 
   const derived = useMemo(() => {
-    const profiles = load.data?.profiles ?? [];
+    const profiles = base?.profiles ?? [];
     const byAddress = new Map(profiles.map((profile) => [profile.address, profile]));
     const mine = wallet ? (profiles.find((p) => p.data.authority === wallet) ?? null) : null;
     const pending = wallet
       ? profiles.filter((p) => unwrapOption(p.data.pendingAuthority) === wallet)
       : [];
     return { byAddress, mine, pending };
-  }, [load.data, wallet]);
+  }, [base, wallet]);
 
   return {
-    data: load.data ?? null,
+    data,
     loading: load.isRunning,
     error: load.error ? describeError(load.error) : null,
     refresh: () => load.dispatch(),
+    /** True while the feed has posts that it did not load yet. */
+    more,
+    loadOlder,
+    olderLoading,
+    olderError,
     ...derived,
   };
 }
@@ -189,13 +243,32 @@ export function useAuthorPosts(
   return { posts, error: load.error ? describeError(load.error) : null };
 }
 
+/** The rent-exempt minimum of each account size. The value does not change while the page is open. */
+const rentCache = new WeakMap<ForeverinkRpc, Map<bigint, Promise<bigint>>>();
+
+function rentFor(rpc: ForeverinkRpc, size: bigint): Promise<bigint> {
+  let sizes = rentCache.get(rpc);
+  if (!sizes) rentCache.set(rpc, (sizes = new Map()));
+  let rent = sizes.get(size);
+  if (!rent) {
+    rent = rpc
+      .getMinimumBalanceForRentExemption(size)
+      .send()
+      .then((value) => BigInt(value));
+    // Do not keep a failure. The next call asks again.
+    rent.catch(() => sizes.delete(size));
+    sizes.set(size, rent);
+  }
+  return rent;
+}
+
 /** The earnings of a profile (resale royalties): its balance above the rent-exempt minimum. */
 export function useEarnings(rpc: ForeverinkRpc, profile: Address, refreshKey: unknown) {
   const load = useAction(async () => {
     const info = await rpc.getAccountInfo(profile, { encoding: "base64" }).send();
     if (!info.value) return 0n;
     const size = BigInt(atob(info.value.data[0]).length);
-    const rent = await rpc.getMinimumBalanceForRentExemption(size).send();
+    const rent = await rentFor(rpc, size);
     const earnings = info.value.lamports - rent;
     return earnings > 0n ? earnings : 0n;
   });
@@ -243,8 +316,14 @@ type CachedPost = Post | null | "error";
 /**
  * Returns the selected post and its parents, oldest first.
  * The hook takes posts from `known` (the feed) and loads the other posts from the RPC.
+ * When `refreshKey` changes, the hook loads the other posts again, in one request.
  */
-export function useThread(rpc: ForeverinkRpc, focus: Address | null, known: Map<Address, Post>) {
+export function useThread(
+  rpc: ForeverinkRpc,
+  focus: Address | null,
+  known: Map<Address, Post>,
+  refreshKey: unknown,
+) {
   const [extra, setExtra] = useState<Map<Address, CachedPost>>(() => new Map());
   const extraRef = useRef(extra);
   extraRef.current = extra;
@@ -280,20 +359,25 @@ export function useThread(rpc: ForeverinkRpc, focus: Address | null, known: Map<
     };
   }, [rpc, missing]);
 
-  // After a refresh of the feed, load the other posts again. Their owner can change.
+  // After a refresh, load the other posts again. Their owner can change.
+  const firstKey = useRef(refreshKey);
   useEffect(() => {
+    if (refreshKey === firstKey.current) return;
     const addresses = [...extraRef.current.keys()];
     if (addresses.length === 0) return;
     let cancelled = false;
-    Promise.all(addresses.map((post) => loadPost(rpc, post).catch(() => "error" as const))).then(
+    loadPostsByAddress(rpc, addresses).then(
       (posts) => {
-        if (!cancelled) setExtra(new Map(addresses.map((post, i) => [post, posts[i]])));
+        if (!cancelled) setExtra(new Map(addresses.map((post) => [post, posts.get(post) ?? null])));
+      },
+      () => {
+        if (!cancelled) setExtra(new Map(addresses.map((post) => [post, "error" as const])));
       },
     );
     return () => {
       cancelled = true;
     };
-  }, [rpc, known]);
+  }, [rpc, refreshKey]);
 
   const last = chain.at(-1);
   const found = last && last.address === focus;
@@ -331,4 +415,12 @@ export function useStoredFlag(key: string, initial: boolean): [boolean, (value: 
     }
   };
   return [value, update];
+}
+
+/**
+ * True while an RPC request waits for the limits of the RPC longer than a short time.
+ * See `app/src/lib/rpc-budget.ts`.
+ */
+export function useRpcWaiting(): boolean {
+  return useSyncExternalStore(rpcBudget.subscribe, rpcBudget.isWaiting);
 }
